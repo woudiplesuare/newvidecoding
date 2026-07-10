@@ -90,6 +90,12 @@ export const launches = sqliteTable(
     chain: text('chain').notNull().default('solana'),
     name: text('name').notNull(),
     symbol: text('symbol').notNull(),
+    /** Wallet that created the token (the on-chain creator, e.g. Pump.fun `user`). */
+    creatorAddress: text('creator_address'),
+    /** Transaction signature of the create instruction that launched the token. */
+    signature: text('signature'),
+    /** Off-chain metadata URI attached to the token, when the source exposes one. */
+    metadataUri: text('metadata_uri'),
     status: text('status').notNull().default('detected'),
     marketCapUsd: real('market_cap_usd'),
     liquidityUsd: real('liquidity_usd'),
@@ -101,6 +107,7 @@ export const launches = sqliteTable(
   },
   (t) => ({
     tokenIdx: uniqueIndex('launches_token_chain_idx').on(t.tokenAddress, t.chain),
+    creatorIdx: index('launches_creator_idx').on(t.creatorAddress),
     developerIdx: index('launches_developer_idx').on(t.developerId),
     statusIdx: index('launches_status_idx').on(t.status),
     detectedIdx: index('launches_detected_idx').on(t.detectedAt)

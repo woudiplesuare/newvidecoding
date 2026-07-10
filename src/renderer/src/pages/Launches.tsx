@@ -103,9 +103,24 @@ function LaunchRow({ launch }: { launch: Launch }) {
     >
       <Td className="text-content-primary">
         <div className="font-medium">{launch.symbol}</div>
-        <div className="text-2xs text-content-muted">{launch.name}</div>
+        <div className="text-2xs text-content-muted" title={launch.tokenAddress}>
+          {launch.name}
+        </div>
       </Td>
-      <Td>{launch.developerName ?? <span className="text-content-muted">—</span>}</Td>
+      <Td>
+        {launch.developerName ?? (
+          launch.creatorAddress ? (
+            <span
+              className="font-mono text-2xs text-content-secondary"
+              title={launch.creatorAddress}
+            >
+              {shortenAddress(launch.creatorAddress)}
+            </span>
+          ) : (
+            <span className="text-content-muted">—</span>
+          )
+        )}
+      </Td>
       <Td>
         <span className="text-2xs uppercase tracking-wide text-content-muted">
           {CHAIN_LABELS[launch.chain as Chain]}

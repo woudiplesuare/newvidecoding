@@ -9,6 +9,11 @@ import { createLogger } from '@main/lib/logger'
 
 const log = createLogger('LaunchService')
 
+/** Shorten a wallet address for human-facing copy (e.g. `4k3D…Cf9x`). */
+function shortAddress(address: string): string {
+  return address.length > 12 ? `${address.slice(0, 4)}…${address.slice(-4)}` : address
+}
+
 /**
  * Turns a raw {@link DetectedLaunchEvent} into a persisted, scored and
  * announced launch. This is the heart of the monitoring pipeline:
@@ -37,6 +42,9 @@ export class LaunchService {
       chain: event.chain,
       name: event.name,
       symbol: event.symbol,
+      creatorAddress: event.developerAddress,
+      signature: event.signature ?? null,
+      metadataUri: event.metadataUri ?? null,
       status: 'live',
       marketCapUsd: event.marketCapUsd,
       liquidityUsd: event.liquidityUsd,
@@ -52,8 +60,15 @@ export class LaunchService {
       action: 'launch.detected',
       entityType: 'launch',
       entityId: launch.id,
-      metadata: { chain: event.chain, symbol: event.symbol, alphaScore: event.alphaScore },
-      message: `Detected launch ${event.symbol} by ${event.developerName ?? 'unknown'}`
+      metadata: {
+        chain: event.chain,
+        symbol: event.symbol,
+        alphaScore: event.alphaScore,
+        mint: event.tokenAddress,
+        creator: event.developerAddress,
+        signature: event.signature ?? null
+      },
+      message: `Detected launch ${event.symbol} by ${event.developerName ?? shortAddress(event.developerAddress)}`
     })
 
     const notification = this.notifyFor(event)
@@ -78,7 +93,7 @@ export class LaunchService {
     const payload: CreateNotificationInput = {
       level: highSignal ? 'critical' : 'info',
       title: highSignal ? `High-alpha launch: ${event.symbol}` : `New launch: ${event.symbol}`,
-      body: `${event.developerName ?? 'A watched developer'} launched ${event.name} (${event.symbol}) on ${event.chain} · alpha ${event.alphaScore}`,
+      body: `${event.developerName ?? shortAddress(event.developerAddress)} launched ${event.name} (${event.symbol}) on ${event.chain} · alpha ${event.alphaScore}`,
       link: '/launches',
       developerId: event.developerId
     }

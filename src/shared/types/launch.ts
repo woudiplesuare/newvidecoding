@@ -15,6 +15,12 @@ export interface Launch {
   chain: Chain
   name: string
   symbol: string
+  /** Wallet that created the token on-chain (Pump.fun creator). */
+  creatorAddress: string | null
+  /** Transaction signature of the create instruction. */
+  signature: string | null
+  /** Off-chain metadata URI, when available. */
+  metadataUri: string | null
   status: LaunchStatus
   /** Market cap in USD at time of last refresh. */
   marketCapUsd: number | null
@@ -36,6 +42,9 @@ export interface CreateLaunchInput {
   chain: Chain
   name: string
   symbol: string
+  creatorAddress?: string | null
+  signature?: string | null
+  metadataUri?: string | null
   status?: LaunchStatus
   marketCapUsd?: number | null
   liquidityUsd?: number | null

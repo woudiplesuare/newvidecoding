@@ -51,17 +51,21 @@ export class NotificationService {
     notificationRepository.remove(id)
   }
 
-  /** Fire a native OS notification if enabled and supported. */
+  /**
+   * Fire a native OS notification if enabled and supported. Only warning and
+   * critical alerts become toasts — the live Pump.fun feed generates a steady
+   * stream of info-level launch notifications that stay in-app.
+   */
   private maybeShowDesktop(notification: AppNotification): void {
     try {
+      if (notification.level !== 'warning' && notification.level !== 'critical') return
       const settings = settingsService.getAll()
       if (!settings.enableDesktopNotifications) return
       if (!ElectronNotification.isSupported()) return
 
       const toast = new ElectronNotification({
         title: notification.title,
-        body: notification.body ?? '',
-        silent: notification.level === 'info'
+        body: notification.body ?? ''
       })
       toast.show()
     } catch (error) {

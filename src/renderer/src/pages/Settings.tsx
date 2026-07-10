@@ -68,17 +68,35 @@ export function SettingsPage() {
 
       {/* Monitoring */}
       <Card>
-        <CardHeader title="Monitoring" subtitle="Engine defaults (applied when monitoring goes live)" />
+        <CardHeader title="Monitoring" subtitle="Live Pump.fun feed and engine defaults" />
         <CardBody className="space-y-4">
           <Row
             icon={<Radar size={16} />}
-            title="Simulated activity (demo)"
-            description="Generate synthetic launches so the pipeline is visible before real RPC providers are configured"
+            title="Simulation mode (demo)"
+            description="Replace the live Pump.fun feed with synthetic launches. Leave off for real monitoring."
           >
             <Toggle
               checked={settings.simulationEnabled}
               onChange={(v) => set('simulationEnabled', v)}
             />
+          </Row>
+          <Row
+            icon={<Radar size={16} />}
+            title="Solana RPC endpoint"
+            description="HTTPS JSON-RPC URL used for the live feed (WebSocket derived automatically). A dedicated provider is recommended over the public endpoint."
+          >
+            <div className="w-80">
+              <Input
+                key={settings.solanaRpcUrl}
+                type="url"
+                placeholder="https://api.mainnet-beta.solana.com"
+                defaultValue={settings.solanaRpcUrl}
+                onBlur={(e) => {
+                  const value = e.target.value.trim()
+                  if (value && value !== settings.solanaRpcUrl) set('solanaRpcUrl', value)
+                }}
+              />
+            </div>
           </Row>
           <Row icon={<Radar size={16} />} title="Default chain" description="Pre-selected chain for new developers">
             <div className="w-48">
@@ -92,7 +110,7 @@ export function SettingsPage() {
           <Row
             icon={<Radar size={16} />}
             title="Poll interval (ms)"
-            description="How often the monitoring engine checks watched wallets"
+            description="How often simulation mode generates activity (live mode streams in real time)"
           >
             <div className="w-32">
               <Input

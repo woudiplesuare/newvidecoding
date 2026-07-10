@@ -10,7 +10,17 @@ const log = createLogger('SettingsService')
  * `DEFAULT_SETTINGS`. Unknown/legacy keys are ignored and missing keys fall back
  * to their defaults, so the app always sees a complete `AppSettings` object.
  */
+type SettingsListener = (settings: AppSettings, patch: Partial<AppSettings>) => void
+
 export class SettingsService {
+  private readonly listeners = new Set<SettingsListener>()
+
+  /** Subscribe to settings updates. Returns an unsubscribe function. */
+  subscribe(listener: SettingsListener): () => void {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+
   getAll(): AppSettings {
     const stored = settingRepository.getAll()
     return { ...DEFAULT_SETTINGS, ...pick(stored, Object.keys(DEFAULT_SETTINGS)) } as AppSettings
@@ -28,7 +38,17 @@ export class SettingsService {
       })
       log.info('Settings updated', clean)
     }
-    return this.getAll()
+    const next = this.getAll()
+    if (Object.keys(clean).length > 0) {
+      for (const listener of this.listeners) {
+        try {
+          listener(next, clean as Partial<AppSettings>)
+        } catch (error) {
+          log.error('Settings listener threw', error)
+        }
+      }
+    }
+    return next
   }
 
   /** Ensure every default key exists in the store (called during bootstrap). */
