@@ -21,12 +21,18 @@ export function DashboardPage() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    Promise.all([api.statistics.dashboard(), api.history.list(8)])
-      .then(([s, h]) => {
-        setSummary(s)
-        setHistory(h)
-      })
-      .finally(() => setLoading(false))
+    const refresh = (): void => {
+      Promise.all([api.statistics.dashboard(), api.history.list(8)])
+        .then(([s, h]) => {
+          setSummary(s)
+          setHistory(h)
+        })
+        .finally(() => setLoading(false))
+    }
+    refresh()
+    // Live-refresh whenever the monitoring engine reports a change.
+    const unsubscribe = api.events.onChange(refresh)
+    return unsubscribe
   }, [])
 
   if (loading || !summary) {

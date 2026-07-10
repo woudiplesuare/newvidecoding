@@ -26,6 +26,8 @@ export interface Launch {
   detectedAt: number
   createdAt: number
   updatedAt: number
+  /** Populated by list queries that join the owning developer. */
+  developerName?: string | null
 }
 
 export interface CreateLaunchInput {

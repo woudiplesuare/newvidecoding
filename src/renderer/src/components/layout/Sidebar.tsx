@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   LayoutDashboard,
   LineChart,
+  Rocket,
   Settings as SettingsIcon,
   Users
 } from 'lucide-react'
@@ -22,6 +23,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: <LayoutDashboard size={18} /> },
   { to: '/developers', label: 'Developers', icon: <Users size={18} /> },
+  { to: '/launches', label: 'Launches', icon: <Rocket size={18} /> },
   { to: '/notifications', label: 'Notifications', icon: <Bell size={18} /> },
   { to: '/statistics', label: 'Statistics', icon: <LineChart size={18} /> },
   { to: '/settings', label: 'Settings', icon: <SettingsIcon size={18} /> }

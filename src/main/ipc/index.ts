@@ -1,5 +1,6 @@
 import { registerDeveloperHandlers } from './developers.ipc'
 import { registerTagHandlers } from './tags.ipc'
+import { registerLaunchHandlers } from './launches.ipc'
 import { registerNotificationHandlers } from './notifications.ipc'
 import { registerStatisticsHandlers } from './statistics.ipc'
 import { registerSettingsHandlers } from './settings.ipc'
@@ -13,6 +14,7 @@ const log = createLogger('IPC')
 export function registerIpcHandlers(): void {
   registerDeveloperHandlers()
   registerTagHandlers()
+  registerLaunchHandlers()
   registerNotificationHandlers()
   registerStatisticsHandlers()
   registerSettingsHandlers()

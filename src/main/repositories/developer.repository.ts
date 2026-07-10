@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, like, or, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, like, or, sql, type SQL } from 'drizzle-orm'
 import type {
   CreateDeveloperInput,
   Developer,
@@ -199,6 +199,19 @@ export class DeveloperRepository extends BaseRepository {
 
   remove(id: number): void {
     this.db.delete(developers).where(eq(developers.id, id)).run()
+  }
+
+  /** Atomically bump the denormalised launch/success counters. */
+  incrementCounts(id: number, launchDelta: number, successDelta = 0): void {
+    this.db
+      .update(developers)
+      .set({
+        launchCount: sql`${developers.launchCount} + ${launchDelta}`,
+        successCount: sql`${developers.successCount} + ${successDelta}`,
+        updatedAt: this.now()
+      })
+      .where(eq(developers.id, id))
+      .run()
   }
 
   count(): number {

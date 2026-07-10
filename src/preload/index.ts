@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import { IPC, type IpcResult, type RendererApi } from '@shared/types'
 
@@ -12,6 +12,13 @@ async function invoke<T>(channel: string, ...args: unknown[]): Promise<T> {
     throw new Error(result.error)
   }
   return result.data
+}
+
+/** Subscribe to a one-way push channel; returns an unsubscribe function. */
+function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
+  const listener = (_event: IpcRendererEvent, payload: T): void => callback(payload)
+  ipcRenderer.on(channel, listener)
+  return () => ipcRenderer.removeListener(channel, listener)
 }
 
 const api: RendererApi = {
@@ -28,6 +35,9 @@ const api: RendererApi = {
     create: (input) => invoke(IPC.tags.create, input),
     update: (id, input) => invoke(IPC.tags.update, id, input),
     remove: (id) => invoke(IPC.tags.remove, id)
+  },
+  launches: {
+    list: (limit) => invoke(IPC.launches.list, limit)
   },
   notifications: {
     list: (query) => invoke(IPC.notifications.list, query),
@@ -49,6 +59,11 @@ const api: RendererApi = {
   },
   system: {
     version: () => invoke(IPC.system.version)
+  },
+  events: {
+    onLaunch: (callback) => subscribe(IPC.events.launch, callback),
+    onNotification: (callback) => subscribe(IPC.events.notification, callback),
+    onChange: (callback) => subscribe(IPC.events.change, () => callback())
   }
 }
 

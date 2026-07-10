@@ -1,70 +1,73 @@
-import type { Chain } from '@shared/constants'
 import { BaseEngine } from '../engine.types'
 import { createLogger } from '@main/lib/logger'
+import type { ChainProvider, DetectedLaunchEvent, WatchTarget } from './provider.types'
+import { SimulatedChainProvider } from './providers/simulated.provider'
+import { EvmChainProvider } from './providers/evm.provider'
+import { SolanaChainProvider } from './providers/solana.provider'
 
 const log = createLogger('BlockchainConnector')
 
-/** A normalised on-chain transfer/mint event. Shape is intentionally minimal. */
-export interface ChainEvent {
-  chain: Chain
-  signature: string
-  address: string
-  kind: 'transfer' | 'mint' | 'deploy' | 'unknown'
-  timestamp: number
-  raw?: unknown
-}
-
-export type ChainEventHandler = (event: ChainEvent) => void
+export type { ChainProvider, DetectedLaunchEvent, WatchTarget } from './provider.types'
 
 /**
- * Abstraction over per-chain RPC / websocket providers.
+ * Fans watch targets out to registered {@link ChainProvider}s and collects the
+ * launches they detect.
  *
- * STUB: no network connections are opened yet. The public surface (subscribe,
- * unsubscribe, fetch helpers) is defined so the Monitoring Engine can be built
- * against a stable contract; implementations land in a later phase.
+ * During the foundation+ phase two provider "modes" exist:
+ *  - **simulation** — the {@link SimulatedChainProvider} fabricates launches so
+ *    the pipeline is observable end-to-end.
+ *  - **live** — the real EVM/Solana providers (currently inert stubs) take over.
+ *
+ * The Monitoring Engine chooses the mode each poll based on user settings, so
+ * flipping the "simulated activity" toggle takes effect without a restart.
  */
 export class BlockchainConnector extends BaseEngine {
   readonly name = 'BlockchainConnector'
-  private handlers = new Set<ChainEventHandler>()
+
+  private readonly simulated = new SimulatedChainProvider()
+  private readonly liveProviders: ChainProvider[] = [
+    new EvmChainProvider(),
+    new SolanaChainProvider()
+  ]
 
   async start(): Promise<void> {
+    this.state = 'starting'
+    await this.simulated.start()
+    await Promise.all(this.liveProviders.map((p) => p.start()))
     this.state = 'running'
     this.startedAt = Date.now()
-    this.detail = 'stub — no providers connected'
-    log.info('Blockchain connector started (stub)')
+    this.detail = 'simulation + live providers ready'
+    log.info('Blockchain connector started')
   }
 
   async stop(): Promise<void> {
-    this.handlers.clear()
+    this.state = 'stopping'
+    await this.simulated.stop()
+    await Promise.all(this.liveProviders.map((p) => p.stop()))
     this.state = 'idle'
     this.startedAt = null
-    log.info('Blockchain connector stopped (stub)')
+    log.info('Blockchain connector stopped')
   }
 
-  /** Register a handler for normalised chain events. Returns an unsubscribe fn. */
-  onEvent(handler: ChainEventHandler): () => void {
-    this.handlers.add(handler)
-    return () => this.handlers.delete(handler)
-  }
+  /**
+   * Poll the appropriate providers for the given targets and return every
+   * launch detected. In simulation mode only the simulated provider runs;
+   * otherwise each live provider handles the targets it supports.
+   */
+  async poll(targets: WatchTarget[], simulation: boolean): Promise<DetectedLaunchEvent[]> {
+    if (targets.length === 0) return []
 
-  /** Emit an event to all handlers (used by future provider implementations). */
-  protected emit(event: ChainEvent): void {
-    for (const handler of this.handlers) handler(event)
-  }
+    if (simulation) {
+      return this.simulated.poll(targets)
+    }
 
-  /** STUB: watch an address for activity. No-op until providers are wired. */
-  async watchAddress(_chain: Chain, _address: string): Promise<void> {
-    log.debug('watchAddress called (stub)', { chain: _chain, address: _address })
-  }
-
-  /** STUB: stop watching an address. */
-  async unwatchAddress(_chain: Chain, _address: string): Promise<void> {
-    log.debug('unwatchAddress called (stub)', { chain: _chain, address: _address })
-  }
-
-  /** STUB: fetch recent signatures for an address. Returns empty for now. */
-  async getRecentActivity(_chain: Chain, _address: string): Promise<ChainEvent[]> {
-    return []
+    const results = await Promise.all(
+      this.liveProviders.map((provider) => {
+        const supported = targets.filter((t) => provider.supports(t.chain))
+        return supported.length > 0 ? provider.poll(supported) : Promise.resolve([])
+      })
+    )
+    return results.flat()
   }
 }
 

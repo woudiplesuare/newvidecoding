@@ -25,7 +25,7 @@ export function StatusBar() {
           <Database size={11} className="text-positive" /> SQLite · connected
         </span>
         <span className="flex items-center gap-1.5">
-          <Cpu size={11} className="text-info" /> Engines · idle (stub)
+          <Cpu size={11} className="text-info" /> Monitoring · live
         </span>
       </div>
       <div className="flex items-center gap-4 font-mono tabular-nums">

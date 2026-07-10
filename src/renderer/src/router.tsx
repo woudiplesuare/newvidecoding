@@ -2,6 +2,7 @@ import { createHashRouter, Navigate } from 'react-router-dom'
 import { AppLayout } from '@renderer/components/layout/AppLayout'
 import { DashboardPage } from '@renderer/pages/Dashboard'
 import { DevelopersPage } from '@renderer/pages/Developers'
+import { LaunchesPage } from '@renderer/pages/Launches'
 import { NotificationsPage } from '@renderer/pages/Notifications'
 import { StatisticsPage } from '@renderer/pages/Statistics'
 import { SettingsPage } from '@renderer/pages/Settings'
@@ -18,6 +19,7 @@ export const router = createHashRouter([
     children: [
       { index: true, element: <DashboardPage /> },
       { path: 'developers', element: <DevelopersPage /> },
+      { path: 'launches', element: <LaunchesPage /> },
       { path: 'notifications', element: <NotificationsPage /> },
       { path: 'statistics', element: <StatisticsPage /> },
       { path: 'settings', element: <SettingsPage /> },

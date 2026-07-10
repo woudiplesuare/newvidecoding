@@ -16,6 +16,12 @@ export interface AppSettings {
   monitoringPollIntervalMs: number
   defaultChain: string
   alphaScoreThreshold: number
+  /**
+   * When true the monitoring engine uses the built-in simulation provider to
+   * generate synthetic launches. This is a placeholder that makes the pipeline
+   * observable until real RPC providers are configured.
+   */
+  simulationEnabled: boolean
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -24,5 +30,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   minimizeToTray: false,
   monitoringPollIntervalMs: 15_000,
   defaultChain: 'solana',
-  alphaScoreThreshold: 70
+  alphaScoreThreshold: 70,
+  simulationEnabled: true
 }

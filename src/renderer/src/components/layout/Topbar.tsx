@@ -4,6 +4,7 @@ import { Circle } from 'lucide-react'
 const TITLES: Record<string, string> = {
   '/': 'Dashboard',
   '/developers': 'Developers',
+  '/launches': 'Launches',
   '/notifications': 'Notifications',
   '/statistics': 'Statistics',
   '/settings': 'Settings'
