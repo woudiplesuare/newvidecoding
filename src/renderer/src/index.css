@@ -1,0 +1,121 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Theme tokens. Each theme sets RGB triplets (space separated, no commas) so
+ * Tailwind's `<alpha-value>` syntax works. Themes are applied by toggling a
+ * `data-theme` attribute on <html> (see useTheme hook).
+ */
+@layer base {
+  :root,
+  [data-theme='dark'] {
+    --color-bg: 10 14 20; /* #0a0e14 */
+    --color-surface: 16 21 30; /* #10151e */
+    --color-elevated: 22 29 41; /* #161d29 */
+    --color-border: 34 43 58; /* #222b3a */
+    --color-overlay: 4 7 11;
+
+    --color-text-primary: 226 232 240;
+    --color-text-secondary: 148 163 184;
+    --color-text-muted: 100 116 139;
+
+    --color-brand: 245 158 11; /* amber — Bloomberg signature */
+    --color-brand-soft: 120 78 20;
+    --color-positive: 34 197 94;
+    --color-negative: 239 68 68;
+    --color-warning: 234 179 8;
+    --color-info: 56 189 248;
+  }
+
+  [data-theme='midnight'] {
+    --color-bg: 8 11 24;
+    --color-surface: 14 18 38;
+    --color-elevated: 21 27 54;
+    --color-border: 33 41 74;
+    --color-overlay: 3 5 12;
+
+    --color-text-primary: 226 232 240;
+    --color-text-secondary: 148 163 184;
+    --color-text-muted: 100 116 139;
+
+    --color-brand: 99 102 241; /* indigo */
+    --color-brand-soft: 49 46 129;
+    --color-positive: 34 197 94;
+    --color-negative: 244 63 94;
+    --color-warning: 234 179 8;
+    --color-info: 56 189 248;
+  }
+
+  [data-theme='matrix'] {
+    --color-bg: 6 12 8;
+    --color-surface: 10 20 14;
+    --color-elevated: 15 28 20;
+    --color-border: 26 48 34;
+    --color-overlay: 2 6 3;
+
+    --color-text-primary: 209 250 229;
+    --color-text-secondary: 134 180 156;
+    --color-text-muted: 90 128 105;
+
+    --color-brand: 34 197 94; /* green */
+    --color-brand-soft: 21 94 55;
+    --color-positive: 74 222 128;
+    --color-negative: 248 113 113;
+    --color-warning: 250 204 21;
+    --color-info: 45 212 191;
+  }
+
+  * {
+    border-color: rgb(var(--color-border));
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-terminal-bg text-content-primary font-sans antialiased;
+    margin: 0;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Thin, terminal-style scrollbars. */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-terminal-border rounded-full;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgb(var(--color-text-muted));
+    background-clip: content-box;
+  }
+}
+
+@layer components {
+  .panel {
+    @apply bg-terminal-surface border border-terminal-border rounded-lg;
+  }
+
+  .data-grid-cell {
+    @apply px-3 py-2 text-sm tabular-nums;
+  }
+
+  /* Draggable window chrome region for the custom title bar. */
+  .drag-region {
+    -webkit-app-region: drag;
+  }
+  .no-drag {
+    -webkit-app-region: no-drag;
+  }
+}

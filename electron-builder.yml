@@ -1,0 +1,45 @@
+appId: win.voidpop.cryptoalphaintelligence
+productName: Crypto Alpha Intelligence
+copyright: Copyright © 2026 Voidpop
+
+directories:
+  buildResources: build
+  output: release/${version}
+
+files:
+  - '!**/.vscode/*'
+  - '!src/*'
+  - '!electron.vite.config.{js,ts,mjs,cjs}'
+  - '!{.eslintrc.cjs,.prettierrc.json,tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+  - '!{.env,.env.*,.npmrc,pnpm-lock.yaml,package-lock.json}'
+  - '!drizzle.config.ts'
+
+# Ship the generated SQL migrations alongside the app so the main process can
+# apply them on first launch.
+extraResources:
+  - from: drizzle
+    to: drizzle
+    filter:
+      - '**/*'
+
+asarUnpack:
+  - '**/node_modules/better-sqlite3/**'
+
+win:
+  target:
+    - nsis
+  artifactName: ${name}-${version}-setup.${ext}
+
+mac:
+  target:
+    - dmg
+  category: public.app-category.finance
+
+linux:
+  target:
+    - AppImage
+  category: Finance
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
