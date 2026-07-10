@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Monitor, Palette, Bell, Radar } from 'lucide-react'
+import { Monitor, Palette, Bell, Radar, Server, KeyRound } from 'lucide-react'
 import { CHAINS, CHAIN_LABELS } from '@shared/constants'
 import type { AppSettings } from '@shared/types'
 import { Card, CardBody, CardHeader, Input, Select, Toggle } from '@renderer/components/ui'
@@ -66,14 +66,59 @@ export function SettingsPage() {
         </CardBody>
       </Card>
 
+      {/* Solana RPC */}
+      <Card>
+        <CardHeader
+          title="Solana RPC"
+          subtitle="Endpoint used to watch Pump.fun launches in real time"
+        />
+        <CardBody className="space-y-4">
+          <Row
+            icon={<KeyRound size={16} />}
+            title="Helius API key"
+            description="Recommended. When set, connects to Helius RPC by default."
+          >
+            <div className="w-72">
+              <Input
+                type="password"
+                autoComplete="off"
+                placeholder="Paste your Helius API key"
+                value={settings.heliusApiKey}
+                onChange={(e) => set('heliusApiKey', e.target.value)}
+              />
+            </div>
+          </Row>
+          <Row
+            icon={<Server size={16} />}
+            title="Custom RPC URL"
+            description="QuickNode or any standard Solana RPC endpoint. Used when no Helius key is set."
+          >
+            <div className="w-72">
+              <Input
+                type="text"
+                autoComplete="off"
+                placeholder="https://your-endpoint.example.com"
+                value={settings.solanaRpcUrl}
+                onChange={(e) => set('solanaRpcUrl', e.target.value)}
+              />
+            </div>
+          </Row>
+          <p className="text-2xs text-content-muted">
+            Leave both blank to use the public mainnet-beta endpoint (rate-limited; a dedicated
+            Helius or QuickNode endpoint is strongly recommended). Changes apply on the next
+            monitoring cycle.
+          </p>
+        </CardBody>
+      </Card>
+
       {/* Monitoring */}
       <Card>
-        <CardHeader title="Monitoring" subtitle="Engine defaults (applied when monitoring goes live)" />
+        <CardHeader title="Monitoring" subtitle="Engine defaults" />
         <CardBody className="space-y-4">
           <Row
             icon={<Radar size={16} />}
             title="Simulated activity (demo)"
-            description="Generate synthetic launches so the pipeline is visible before real RPC providers are configured"
+            description="Generate synthetic launches instead of monitoring the real blockchain. Off by default."
           >
             <Toggle
               checked={settings.simulationEnabled}

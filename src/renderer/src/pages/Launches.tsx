@@ -102,10 +102,32 @@ function LaunchRow({ launch }: { launch: Launch }) {
       className="transition-colors hover:bg-terminal-elevated/50"
     >
       <Td className="text-content-primary">
-        <div className="font-medium">{launch.symbol}</div>
+        {launch.chain === 'solana' ? (
+          <a
+            href={`https://pump.fun/${launch.tokenAddress}`}
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium hover:text-brand hover:underline"
+            title="Open on Pump.fun"
+          >
+            {launch.symbol}
+          </a>
+        ) : (
+          <div className="font-medium">{launch.symbol}</div>
+        )}
         <div className="text-2xs text-content-muted">{launch.name}</div>
       </Td>
-      <Td>{launch.developerName ?? <span className="text-content-muted">—</span>}</Td>
+      <Td>
+        {launch.developerName ?? (
+          launch.creatorAddress ? (
+            <span className="font-mono text-2xs text-content-secondary" title={launch.creatorAddress}>
+              {shortenAddress(launch.creatorAddress)}
+            </span>
+          ) : (
+            <span className="text-content-muted">—</span>
+          )
+        )}
+      </Td>
       <Td>
         <span className="text-2xs uppercase tracking-wide text-content-muted">
           {CHAIN_LABELS[launch.chain as Chain]}

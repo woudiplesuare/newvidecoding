@@ -91,6 +91,10 @@ export const launches = sqliteTable(
     name: text('name').notNull(),
     symbol: text('symbol').notNull(),
     status: text('status').notNull().default('detected'),
+    /** Wallet that created the token on-chain (the developer/deployer). */
+    creatorAddress: text('creator_address'),
+    /** Transaction signature of the on-chain creation, for traceability. */
+    signature: text('signature'),
     marketCapUsd: real('market_cap_usd'),
     liquidityUsd: real('liquidity_usd'),
     alphaScore: real('alpha_score').notNull().default(0),

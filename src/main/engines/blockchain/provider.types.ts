@@ -25,6 +25,8 @@ export interface DetectedLaunchEvent {
   marketCapUsd: number | null
   liquidityUsd: number | null
   timestamp: number
+  /** On-chain transaction signature that produced this launch. */
+  signature: string
 }
 
 /**

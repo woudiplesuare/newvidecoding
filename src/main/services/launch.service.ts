@@ -38,6 +38,8 @@ export class LaunchService {
       name: event.name,
       symbol: event.symbol,
       status: 'live',
+      creatorAddress: event.developerAddress,
+      signature: event.signature,
       marketCapUsd: event.marketCapUsd,
       liquidityUsd: event.liquidityUsd,
       alphaScore: event.alphaScore,
@@ -78,7 +80,7 @@ export class LaunchService {
     const payload: CreateNotificationInput = {
       level: highSignal ? 'critical' : 'info',
       title: highSignal ? `High-alpha launch: ${event.symbol}` : `New launch: ${event.symbol}`,
-      body: `${event.developerName ?? 'A watched developer'} launched ${event.name} (${event.symbol}) on ${event.chain} · alpha ${event.alphaScore}`,
+      body: `${event.developerName ?? event.developerAddress} launched ${event.name} (${event.symbol}) on ${event.chain}`,
       link: '/launches',
       developerId: event.developerId
     }

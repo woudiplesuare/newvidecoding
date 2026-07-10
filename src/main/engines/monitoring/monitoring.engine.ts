@@ -69,7 +69,9 @@ export class MonitoringEngine extends BaseEngine {
     try {
       const { simulationEnabled } = settingsService.getAll()
       const targets = this.buildTargets()
-      if (targets.length === 0) return
+      // Live detection is program-scoped (all new Pump.fun tokens), so it runs
+      // even with no watched developers. Simulation needs targets to act on.
+      if (simulationEnabled && targets.length === 0) return
 
       const events = await blockchainConnector.poll(targets, simulationEnabled)
       for (const event of events) {

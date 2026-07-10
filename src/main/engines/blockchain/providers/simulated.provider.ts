@@ -99,7 +99,8 @@ export class SimulatedChainProvider implements ChainProvider {
       alphaScore: Math.round(45 + Math.random() * 50),
       marketCapUsd: marketCap,
       liquidityUsd: Math.round(marketCap * (0.05 + Math.random() * 0.15)),
-      timestamp: Date.now()
+      timestamp: Date.now(),
+      signature: `sim-${randomHex(32)}`
     }
   }
 }
