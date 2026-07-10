@@ -6,6 +6,7 @@ import type {
 } from './developer'
 import type { AppNotification, CreateNotificationInput, NotificationQuery } from './notification'
 import type { DashboardSummary, Statistic } from './statistic'
+import type { Launch } from './launch'
 import type { AppSettings } from './setting'
 import type { HistoryEntry } from './history'
 import type { CreateTagInput, Tag, UpdateTagInput } from './tag'
@@ -30,6 +31,9 @@ export const IPC = {
     update: 'tags:update',
     remove: 'tags:remove'
   },
+  launches: {
+    list: 'launches:list'
+  },
   notifications: {
     list: 'notifications:list',
     create: 'notifications:create',
@@ -50,6 +54,15 @@ export const IPC = {
   },
   system: {
     version: 'system:version'
+  },
+  /**
+   * Push channels: the main process emits these to the renderer (one-way). They
+   * power the live-updating UI (new launches, new notifications).
+   */
+  events: {
+    launch: 'events:launch',
+    notification: 'events:notification',
+    change: 'events:change'
   }
 } as const
 
@@ -76,6 +89,9 @@ export interface RendererApi {
     update(id: number, input: UpdateTagInput): Promise<Tag>
     remove(id: number): Promise<void>
   }
+  launches: {
+    list(limit?: number): Promise<Launch[]>
+  }
   notifications: {
     list(query?: NotificationQuery): Promise<AppNotification[]>
     create(input: CreateNotificationInput): Promise<AppNotification>
@@ -96,5 +112,14 @@ export interface RendererApi {
   }
   system: {
     version(): Promise<{ app: string; electron: string; node: string; chrome: string }>
+  }
+  /**
+   * Subscriptions to main-process push events. Each returns an unsubscribe
+   * function; call it on component unmount to avoid leaks.
+   */
+  events: {
+    onLaunch(callback: (launch: Launch) => void): () => void
+    onNotification(callback: (notification: AppNotification) => void): () => void
+    onChange(callback: () => void): () => void
   }
 }

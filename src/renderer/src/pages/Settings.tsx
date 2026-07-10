@@ -70,6 +70,16 @@ export function SettingsPage() {
       <Card>
         <CardHeader title="Monitoring" subtitle="Engine defaults (applied when monitoring goes live)" />
         <CardBody className="space-y-4">
+          <Row
+            icon={<Radar size={16} />}
+            title="Simulated activity (demo)"
+            description="Generate synthetic launches so the pipeline is visible before real RPC providers are configured"
+          >
+            <Toggle
+              checked={settings.simulationEnabled}
+              onChange={(v) => set('simulationEnabled', v)}
+            />
+          </Row>
           <Row icon={<Radar size={16} />} title="Default chain" description="Pre-selected chain for new developers">
             <div className="w-48">
               <Select
