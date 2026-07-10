@@ -1,10 +1,32 @@
 import { resolve } from 'node:path'
+import { cpSync, existsSync } from 'node:fs'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
+import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+
+/**
+ * Copy the generated Drizzle migrations next to the compiled main process
+ * (`out/main/drizzle`). This lets the migrator resolve them via
+ * `__dirname/drizzle` in every run mode (electron-vite dev, preview, and the
+ * plain build output). Packaged builds get the same folder independently via
+ * electron-builder's `extraResources`.
+ */
+function copyMigrations(): Plugin {
+  return {
+    name: 'copy-drizzle-migrations',
+    closeBundle() {
+      const from = resolve('drizzle')
+      const to = resolve('out/main/drizzle')
+      if (existsSync(from)) {
+        cpSync(from, to, { recursive: true })
+      }
+    }
+  }
+}
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin()],
+    plugins: [externalizeDepsPlugin(), copyMigrations()],
     resolve: {
       alias: {
         '@main': resolve('src/main'),
