@@ -10,6 +10,11 @@
   "engines": {
     "node": ">=20"
   },
+  "overrides": {
+    "rpc-websockets": {
+      "uuid": "9.0.1"
+    }
+  },
   "scripts": {
     "dev": "electron-vite dev",
     "start": "electron-vite preview",
@@ -23,6 +28,7 @@
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json --composite false",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "lint": "eslint . --ext .ts,.tsx --cache",
+    "test": "node --experimental-transform-types --test scripts/verify-pumpfun-decoder.ts",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\"",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
@@ -31,6 +37,7 @@
   "dependencies": {
     "@electron-toolkit/preload": "^3.0.1",
     "@electron-toolkit/utils": "^3.0.0",
+    "@solana/web3.js": "^1.98.4",
     "better-sqlite3": "^11.3.0",
     "drizzle-orm": "^0.33.0"
   },

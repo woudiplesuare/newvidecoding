@@ -16,6 +16,10 @@ export interface Launch {
   name: string
   symbol: string
   status: LaunchStatus
+  /** Wallet that created the token on-chain (the developer/deployer). */
+  creatorAddress: string | null
+  /** Transaction signature of the on-chain creation. */
+  signature: string | null
   /** Market cap in USD at time of last refresh. */
   marketCapUsd: number | null
   /** Liquidity in USD. */
@@ -37,6 +41,8 @@ export interface CreateLaunchInput {
   name: string
   symbol: string
   status?: LaunchStatus
+  creatorAddress?: string | null
+  signature?: string | null
   marketCapUsd?: number | null
   liquidityUsd?: number | null
   alphaScore?: number

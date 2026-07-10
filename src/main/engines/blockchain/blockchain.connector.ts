@@ -13,10 +13,11 @@ export type { ChainProvider, DetectedLaunchEvent, WatchTarget } from './provider
  * Fans watch targets out to registered {@link ChainProvider}s and collects the
  * launches they detect.
  *
- * During the foundation+ phase two provider "modes" exist:
- *  - **simulation** — the {@link SimulatedChainProvider} fabricates launches so
- *    the pipeline is observable end-to-end.
- *  - **live** — the real EVM/Solana providers (currently inert stubs) take over.
+ * Two provider "modes" exist:
+ *  - **live** (default) — the real Solana provider watches the Pump.fun program
+ *    for new token launches. The EVM provider remains an inert stub.
+ *  - **simulation** — the {@link SimulatedChainProvider} fabricates launches, for
+ *    demos before an RPC endpoint is configured.
  *
  * The Monitoring Engine chooses the mode each poll based on user settings, so
  * flipping the "simulated activity" toggle takes effect without a restart.
@@ -36,7 +37,7 @@ export class BlockchainConnector extends BaseEngine {
     await Promise.all(this.liveProviders.map((p) => p.start()))
     this.state = 'running'
     this.startedAt = Date.now()
-    this.detail = 'simulation + live providers ready'
+    this.detail = 'live (Solana/Pump.fun) + simulation providers ready'
     log.info('Blockchain connector started')
   }
 
@@ -50,21 +51,25 @@ export class BlockchainConnector extends BaseEngine {
   }
 
   /**
-   * Poll the appropriate providers for the given targets and return every
-   * launch detected. In simulation mode only the simulated provider runs;
-   * otherwise each live provider handles the targets it supports.
+   * Poll the appropriate providers and return every launch detected.
+   *
+   * In simulation mode only the simulated provider runs, and it needs watch
+   * targets to fabricate against. In live mode every provider is polled
+   * regardless of targets: real detection (e.g. new Pump.fun tokens) is
+   * program-scoped, not developer-scoped, so launches surface even when no
+   * developer is being watched. Targets are still forwarded so providers can
+   * tag launches whose creator matches a monitored developer.
    */
   async poll(targets: WatchTarget[], simulation: boolean): Promise<DetectedLaunchEvent[]> {
-    if (targets.length === 0) return []
-
     if (simulation) {
+      if (targets.length === 0) return []
       return this.simulated.poll(targets)
     }
 
     const results = await Promise.all(
       this.liveProviders.map((provider) => {
         const supported = targets.filter((t) => provider.supports(t.chain))
-        return supported.length > 0 ? provider.poll(supported) : Promise.resolve([])
+        return provider.poll(supported)
       })
     )
     return results.flat()

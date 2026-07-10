@@ -8,6 +8,13 @@
       "when": 1783712400920,
       "tag": "0000_loud_susan_delgado",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1783719531694,
+      "tag": "0001_add_launch_creator_signature",
+      "breakpoints": true
     }
   ]
 }
