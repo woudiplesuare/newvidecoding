@@ -40,3 +40,19 @@ export type NotificationLevel = (typeof NOTIFICATION_LEVELS)[number]
 /** Bounds for the proprietary Alpha Score (0-100). */
 export const ALPHA_SCORE_MIN = 0
 export const ALPHA_SCORE_MAX = 100
+
+/**
+ * Serial-deployer heuristics, derived purely from launches we have observed
+ * on-chain. Wallets that pump out this many tokens in a short window are token
+ * farms whose launches are, in practice, never worth trading.
+ */
+export const SERIAL_CREATOR_HOUR_THRESHOLD = 3
+export const SERIAL_CREATOR_DAY_THRESHOLD = 8
+
+/** Classify a creator wallet as a serial deployer from its observed launch frequency. */
+export function isSerialCreator(launchesLastHour: number, launchesLast24h: number): boolean {
+  return (
+    launchesLastHour >= SERIAL_CREATOR_HOUR_THRESHOLD ||
+    launchesLast24h >= SERIAL_CREATOR_DAY_THRESHOLD
+  )
+}

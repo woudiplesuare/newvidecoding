@@ -1,8 +1,9 @@
 import { desc, eq, gte, and } from 'drizzle-orm'
-import type { CreateLaunchInput, Launch, LaunchStatus } from '@shared/types'
+import type { CreateLaunchInput, CreatorStats, Launch, LaunchStatus } from '@shared/types'
 import type { Chain } from '@shared/constants'
 import { developers, launches, type LaunchRow } from '@main/database/schema'
 import { BaseRepository } from './base.repository'
+import { computeCreatorStats } from './creator-stats'
 
 function mapRow(row: LaunchRow): Launch {
   return {
@@ -37,7 +38,11 @@ export class LaunchRepository extends BaseRepository {
       .map(mapRow)
   }
 
-  /** Recent launches joined with the owning developer's name for list views. */
+  /**
+   * Recent launches joined with the owning developer's name for list views,
+   * enriched with the observed history of each creator wallet (launch count,
+   * frequency, first/last seen) via one grouped query per chain.
+   */
   findAllDetailed(limit = 100): Launch[] {
     const rows = this.db
       .select({ launch: launches, developerName: developers.name })
@@ -46,7 +51,32 @@ export class LaunchRepository extends BaseRepository {
       .orderBy(desc(launches.detectedAt))
       .limit(limit)
       .all()
-    return rows.map((r) => ({ ...mapRow(r.launch), developerName: r.developerName }))
+
+    // Batch creator lookups per chain so the feed costs O(chains) extra queries.
+    const creatorsByChain = new Map<Chain, Set<string>>()
+    for (const { launch } of rows) {
+      if (!launch.creatorAddress) continue
+      const chain = launch.chain as Chain
+      if (!creatorsByChain.has(chain)) creatorsByChain.set(chain, new Set())
+      creatorsByChain.get(chain)!.add(launch.creatorAddress)
+    }
+    const statsByChain = new Map<Chain, Map<string, CreatorStats>>()
+    for (const [chain, creators] of creatorsByChain) {
+      statsByChain.set(chain, computeCreatorStats(this.db, [...creators], chain))
+    }
+
+    return rows.map((r) => ({
+      ...mapRow(r.launch),
+      developerName: r.developerName,
+      creatorStats: r.launch.creatorAddress
+        ? (statsByChain.get(r.launch.chain as Chain)?.get(r.launch.creatorAddress) ?? null)
+        : null
+    }))
+  }
+
+  /** Observed launch history for a single creator wallet, or null if never seen. */
+  creatorStats(creatorAddress: string, chain: Chain): CreatorStats | null {
+    return computeCreatorStats(this.db, [creatorAddress], chain).get(creatorAddress) ?? null
   }
 
   findByToken(tokenAddress: string, chain: Chain): Launch | null {

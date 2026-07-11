@@ -30,10 +30,18 @@ Pump.fun launch (mainnet)
   toast) fires instead of the standard info notification.
 - **Simulation mode** (synthetic launches, offline demo) remains available via Settings.
 
+**Creator history intelligence.** Every launch in the feed is enriched with the observed on-chain
+history of its creator wallet — total launches seen, launches in the last hour / 24 hours, and when
+the wallet was first seen. Wallets that pump out ≥3 tokens per hour or ≥8 per day are flagged as
+**serial deployers** (token farms) and hidden from the feed by default (toggleable), and their
+launches are never escalated to critical alerts. All of it is computed from real persisted
+CreateEvents — no estimates, no placeholders — and gets sharper the longer the app runs.
+
 **Verify it yourself without launching the app:**
 
 ```bash
-npm run smoke        # offline: decodes spec-exact CreateEvent fixtures with the production decoder
+npm run smoke        # offline: decoder fixtures + creator-history aggregation on the real schema
+npm run smoke:stats  # offline: just the creator-history aggregation smoke test
 npm run smoke:live   # online:  streams real Pump.fun launches from mainnet for 60s and prints them
 ```
 
@@ -119,7 +127,8 @@ This starts electron-vite with hot-module reloading for the renderer and live-re
 npm run typecheck   # tsc for both the node and web tsconfigs
 npm run lint        # eslint
 npm run format      # prettier --write
-npm run smoke       # offline decoder smoke test (no network needed)
+npm run smoke       # offline decoder + creator-stats smoke tests
+npm run smoke:stats # offline creator-history aggregation smoke test only
 npm run smoke:live  # live mainnet smoke test (prints real Pump.fun launches)
 ```
 
