@@ -46,3 +46,39 @@ export function formatDateTime(epochMs: number): string {
 export function formatScore(score: number): string {
   return Math.round(score).toString()
 }
+
+/** Format a SOL amount like "27.9 SOL" / "0.42 SOL". Blank when unknown. */
+export function formatSol(value: number | null | undefined): string {
+  if (value == null) return '—'
+  const digits = value >= 100 ? 0 : value >= 1 ? 1 : 3
+  return `${value.toLocaleString('en-US', { maximumFractionDigits: digits })} SOL`
+}
+
+/** Format a 0..1 ratio as a percentage. Blank when unknown. */
+export function formatPercent(ratio: number | null | undefined, digits = 1): string {
+  if (ratio == null) return '—'
+  return `${(ratio * 100).toFixed(digits)}%`
+}
+
+/** Compact duration like "850ms", "3.2s", "4m 05s", "2h 10m", "3d 4h". */
+export function formatDuration(ms: number | null | undefined): string {
+  if (ms == null || ms < 0 || !Number.isFinite(ms)) return '—'
+  if (ms < 1000) return `${Math.round(ms)}ms`
+  const seconds = ms / 1000
+  if (seconds < 60) return `${seconds.toFixed(1)}s`
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return `${minutes}m ${String(Math.floor(seconds % 60)).padStart(2, '0')}s`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}h ${minutes % 60}m`
+  const days = Math.floor(hours / 24)
+  return `${days}d ${hours % 24}h`
+}
+
+/** Compact token amount like "1B", "793.1M". Blank when unknown. */
+export function formatCompact(value: number | null | undefined): string {
+  if (value == null) return '—'
+  return new Intl.NumberFormat('en-US', {
+    notation: 'compact',
+    maximumFractionDigits: 1
+  }).format(value)
+}

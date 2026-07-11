@@ -22,6 +22,14 @@ export class CreatorService {
         ? (agg.lastSeenAt - agg.firstSeenAt) / (agg.totalLaunches - 1)
         : null
 
+    // `classifyCreator` treats counts as *prior* history; here the aggregate
+    // includes the current launch, so a wallet whose entire history is one
+    // unremarkable launch is still a New Creator.
+    const creatorType =
+      agg.totalLaunches === 1 && agg.graduatedLaunches === 0 && agg.ruggedLaunches === 0
+        ? 'new'
+        : classifyCreator(agg)
+
     return {
       address,
       chain,
@@ -34,7 +42,7 @@ export class CreatorService {
       firstSeenAt: agg.firstSeenAt,
       lastSeenAt: agg.lastSeenAt,
       avgTimeBetweenLaunchesMs,
-      creatorType: classifyCreator(agg),
+      creatorType,
       asOf: now
     }
   }

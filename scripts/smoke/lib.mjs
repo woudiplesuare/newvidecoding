@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL('../..', import.meta.url))
  * ESM module and import it, so smoke tests exercise the exact source that
  * ships in the app.
  */
-export async function loadModule(relativeEntry) {
+export async function loadModule(relativeEntry, options = {}) {
   // Emit inside the project so externalised imports (e.g. @solana/web3.js)
   // resolve against the project's node_modules.
   const outDir = join(root, '.cache', 'smoke')
@@ -21,7 +21,13 @@ export async function loadModule(relativeEntry) {
     bundle: true,
     platform: 'node',
     format: 'esm',
-    external: ['@solana/web3.js'],
+    tsconfig: join(root, 'tsconfig.node.json'),
+    external: ['@solana/web3.js', ...(options.external ?? [])],
+    alias: options.alias ?? {},
+    banner: {
+      // Some bundled CJS deps (better-sqlite3 loader chain) expect `require`.
+      js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);"
+    },
     outfile
   })
   return import(pathToFileURL(outfile).href)
