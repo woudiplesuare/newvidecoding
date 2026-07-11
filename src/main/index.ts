@@ -1,6 +1,11 @@
 import { app, shell, BrowserWindow } from 'electron'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { electronApp, is, optimizer } from '@electron-toolkit/utils'
+
+// The main bundle is emitted as ESM (package.json `type: module`), where the
+// CJS `__dirname` global does not exist — derive it from the module URL.
+const __dirname = dirname(fileURLToPath(import.meta.url))
 import { APP_NAME } from '@shared/constants'
 import { closeDatabase, initDatabase, runMigrations, seedDatabaseIfEmpty } from './database'
 import { registerIpcHandlers } from './ipc'

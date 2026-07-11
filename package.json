@@ -24,6 +24,8 @@
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "lint": "eslint . --ext .ts,.tsx --cache",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\"",
+    "smoke": "node scripts/smoke/decoder.smoke.mjs",
+    "smoke:live": "node scripts/smoke/live-feed.smoke.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio"
@@ -36,6 +38,7 @@
   },
   "devDependencies": {
     "@electron-toolkit/tsconfig": "^1.0.1",
+    "@solana/web3.js": "^1.98.4",
     "@types/better-sqlite3": "^7.6.11",
     "@types/node": "^20.14.15",
     "@types/react": "^18.3.4",

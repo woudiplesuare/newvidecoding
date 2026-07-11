@@ -4,7 +4,10 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin()],
+    // @solana/web3.js is bundled (not externalized): its transitive dependency
+    // chain (rpc-websockets → uuid) ships ESM files that Electron's Node
+    // cannot `require()` at runtime, but Rollup handles them fine at build time.
+    plugins: [externalizeDepsPlugin({ exclude: ['@solana/web3.js'] })],
     resolve: {
       alias: {
         '@main': resolve('src/main'),

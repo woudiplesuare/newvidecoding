@@ -2,7 +2,40 @@
 
 > Discover newly launched meme coins from historically successful developers — as early as possible — by monitoring blockchain activity, analysing developer behaviour, and computing a proprietary **Alpha Score**.
 
-**This is not a trading bot.** It is a production-grade desktop *intelligence* platform. This repository currently contains the **project foundation only** — a clean, fully-typed, end-to-end working base for all future development. Blockchain monitoring, wallet clustering, identity detection, the Alpha Score model and AI recommendations exist as real, wired-up files with **stub implementations** ready to be filled in.
+**This is not a trading bot.** It is a production-grade desktop *intelligence* platform. The MVP is live: the app monitors **real Pump.fun activity on Solana mainnet** out of the box — every new Pump.fun token creation is detected over a WebSocket RPC subscription, decoded from the on-chain `Create` instruction, persisted to SQLite and pushed to the UI and notification pipeline in real time. Wallet clustering, identity detection, the full Alpha Score model and AI recommendations remain as wired-up stubs for later phases.
+
+---
+
+## Live Pump.fun monitoring (MVP)
+
+**How it works:**
+
+```
+Pump.fun launch (mainnet)
+  → logsSubscribe on the Pump.fun program (6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P)
+  → filter transactions containing `Instruction: Create`
+  → decode the Anchor CreateEvent from the `Program data:` log
+  → extract mint, name, symbol, creator wallet, metadata URI, timestamp, signature
+  → de-duplicate + persist to SQLite → Dashboard/Launches update live → notification → audit history
+```
+
+- **Live mode is the default.** Monitoring starts automatically on launch; no configuration needed.
+- The RPC endpoint is configurable in **Settings → Monitoring** (defaults to the public
+  `https://api.mainnet-beta.solana.com`; a dedicated provider like Helius/QuickNode/Triton is
+  strongly recommended for reliability).
+- The provider is self-healing: a watchdog resubscribes if the log stream goes silent and failed
+  subscriptions retry with exponential backoff.
+- When a launch's creator wallet matches a tracked developer, the launch is linked to them, its
+  score is lifted to the developer's alpha score, and a **critical** high-alpha alert (with an OS
+  toast) fires instead of the standard info notification.
+- **Simulation mode** (synthetic launches, offline demo) remains available via Settings.
+
+**Verify it yourself without launching the app:**
+
+```bash
+npm run smoke        # offline: decodes spec-exact CreateEvent fixtures with the production decoder
+npm run smoke:live   # online:  streams real Pump.fun launches from mainnet for 60s and prints them
+```
 
 ---
 
@@ -78,7 +111,7 @@ npm run db:studio
 npm run dev
 ```
 
-This starts electron-vite with hot-module reloading for the renderer and live-reload for the main/preload processes. On first launch the database is created in your OS user-data directory and seeded with placeholder data.
+This starts electron-vite with hot-module reloading for the renderer and live-reload for the main/preload processes. On first launch the database is created in your OS user-data directory (seeded only with starter tags and a welcome notification — **no fake data**), and live Pump.fun monitoring begins immediately.
 
 ### Quality gates
 
@@ -86,6 +119,8 @@ This starts electron-vite with hot-module reloading for the renderer and live-re
 npm run typecheck   # tsc for both the node and web tsconfigs
 npm run lint        # eslint
 npm run format      # prettier --write
+npm run smoke       # offline decoder smoke test (no network needed)
+npm run smoke:live  # live mainnet smoke test (prints real Pump.fun launches)
 ```
 
 ### Production build
@@ -119,7 +154,7 @@ crypto-alpha-intelligence/
     │   ├── database/            # client, schema, migrate, seed
     │   ├── repositories/        # one repo per table (data access)
     │   ├── services/            # business logic (developer, notification, …)
-    │   ├── engines/             # monitoring, blockchain, alpha-score, identity, analytics (stubs)
+    │   ├── engines/             # monitoring, blockchain (live Pump.fun provider), alpha-score, identity, analytics
     │   ├── ipc/                 # typed IPC handlers
     │   └── lib/                 # logger, paths
     ├── preload/                 # contextBridge → window.api
@@ -156,14 +191,16 @@ Timestamps are epoch-millisecond integers; foreign keys use `ON DELETE cascade`/
 
 ## What's implemented vs. stubbed
 
-**Fully implemented (foundation):**
-- Complete DB layer, migrations, repositories, seed data.
-- Developer & Notification services with validation, audit logging and desktop-notification side effects.
+**Fully implemented:**
+- **Live Pump.fun monitoring** — real on-chain launch detection over Solana WebSocket RPC with
+  automatic reconnect, Anchor event decoding, developer matching and full pipeline integration.
+- Complete DB layer, migrations, repositories.
+- Launch, Developer & Notification services with validation, audit logging and desktop-notification side effects.
 - The entire **Developers** workflow: add / edit / delete, enable/disable monitoring, search, sort, multi-facet filtering, tag management, SQLite persistence.
-- Dark Bloomberg-style layout, navigation sidebar, three themes, a reusable UI kit, and five functional pages.
+- Dark Bloomberg-style layout, navigation sidebar, three themes, a reusable UI kit, and five functional pages with live push updates.
 
 **Real files, stub logic (next phases):**
-- `MonitoringEngine`, `BlockchainConnector`, `AlphaScoreEngine`, `IdentityEngine`, `AnalyticsEngine` — all expose their real interfaces and lifecycle, but perform no on-chain work yet.
+- `AlphaScoreEngine` (launches carry a provisional score), `IdentityEngine` (wallet clustering), `AnalyticsEngine` (rollups), `EvmChainProvider` — real interfaces and lifecycle, logic to be filled in.
 
 ---
 

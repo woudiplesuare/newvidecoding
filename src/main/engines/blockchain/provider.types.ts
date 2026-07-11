@@ -16,10 +16,15 @@ export interface DetectedLaunchEvent {
   chain: Chain
   developerId: number | null
   developerName: string | null
+  /** Wallet that created the token — the on-chain creator. */
   developerAddress: string
   tokenAddress: string
   name: string
   symbol: string
+  /** Transaction signature of the create instruction, when the source is on-chain. */
+  signature?: string | null
+  /** Off-chain metadata URI attached to the token, when available. */
+  metadataUri?: string | null
   /** Provisional score attached by the provider; refined later by the Alpha engine. */
   alphaScore: number
   marketCapUsd: number | null
