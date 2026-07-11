@@ -6,8 +6,8 @@ const log = createLogger('Seed')
 /**
  * First-run seed. Deliberately minimal: the app ships with **no fabricated
  * developers, launches or statistics** — every launch in the database comes
- * from the live Pump.fun feed (or, when explicitly enabled, simulation mode).
- * We only create a starter set of tags and a welcome notification.
+ * from the live Pump.fun feed. We only create a starter set of tags and a
+ * welcome notification.
  *
  * Idempotent: skipped entirely once any tags exist so user data is never
  * touched again.
