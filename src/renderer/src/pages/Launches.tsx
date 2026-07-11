@@ -14,7 +14,7 @@ import {
   Tr
 } from '@renderer/components/ui'
 import { cn } from '@renderer/lib/cn'
-import { formatDuration, formatPercent, formatSol, shortenAddress, timeAgo } from '@renderer/lib/format'
+import { formatDuration, formatPercent, formatUsd, shortenAddress, timeAgo } from '@renderer/lib/format'
 import { useLaunchStore } from '@renderer/store/useLaunchStore'
 import { CopyButton } from '@renderer/components/launches/CopyButton'
 import { ExternalLinkButton } from '@renderer/components/launches/ExternalLink'
@@ -106,7 +106,9 @@ export function LaunchesPage() {
                 <Th className="text-right" title="Time between block time and local detection">
                   Delay
                 </Th>
-                <Th className="text-right">MC (SOL)</Th>
+                <Th className="text-right" title="Market cap in USD (bonding curve × live SOL price)">
+                  MC
+                </Th>
                 <Th className="text-right">Curve</Th>
                 <Th className="text-right">Actions</Th>
               </Tr>
@@ -204,7 +206,7 @@ function LaunchRow({
         {formatDuration(detectionDelay)}
       </Td>
       <Td className="text-right font-mono text-xs tabular-nums text-content-secondary">
-        {formatSol(launch.marketCapSol)}
+        {formatUsd(launch.marketCapUsd)}
       </Td>
       <Td className="text-right">
         <CurveProgress value={launch.curveProgress} />

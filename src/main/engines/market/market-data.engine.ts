@@ -10,6 +10,7 @@ import {
   computeCurveMarket,
   decodeBondingCurveAccount
 } from '../blockchain/bondingcurve.decoder'
+import { solPriceService } from './sol-price.service'
 
 const log = createLogger('MarketDataEngine')
 
@@ -26,7 +27,8 @@ const MAX_ACCOUNTS_PER_CALL = 100
  * Every cycle it batches the bonding-curve accounts of recent, not-yet
  * graduated launches into a single `getMultipleAccounts` RPC call, decodes the
  * real account bytes and persists SOL raised, curve progress, total supply and
- * market cap (in SOL — no USD is invented because no price feed exists here).
+ * market cap — in SOL and in USD via a cached live SOL/USD quote (when no
+ * trustworthy quote exists the USD field is stored as null, never guessed).
  * A curve whose `complete` flag is set marks the launch as graduated, which in
  * turn feeds the creator-history score of that wallet's future launches.
  *
@@ -105,6 +107,11 @@ export class MarketDataEngine extends BaseEngine {
     const keys = withCurve.map((l) => new PublicKey(l.bondingCurveAddress as string))
     const accounts = await connection.getMultipleAccountsInfo(keys, 'confirmed')
 
+    // One cached live SOL/USD quote per batch. When no trustworthy quote is
+    // available the USD market cap is persisted as null — the field stays
+    // empty in the UI rather than showing a value derived from a dead price.
+    const solUsd = await solPriceService.getPriceUsd()
+
     const updated: Launch[] = []
     for (let i = 0; i < withCurve.length; i++) {
       const account = accounts[i]
@@ -114,6 +121,8 @@ export class MarketDataEngine extends BaseEngine {
       const market = computeCurveMarket(state)
       const row = launchRepository.updateMarket(withCurve[i].id, {
         marketCapSol: market.marketCapSol,
+        marketCapUsd:
+          market.marketCapSol != null && solUsd != null ? market.marketCapSol * solUsd : null,
         solRaised: market.solRaised,
         curveProgress: market.curveProgress,
         tokenSupply: market.tokenSupply,

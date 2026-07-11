@@ -25,6 +25,9 @@ export const SCORE_MAX = 100
 /** Neutral starting point before any history is applied. */
 const BASELINE = 50
 
+/** Minimum migration rate (graduated / total launches) for GOOD. */
+export const GOOD_MIGRATION_RATE = 0.3
+
 export interface LaunchScore {
   score: number
   breakdown: ScoreFactor[]
@@ -59,6 +62,43 @@ export interface CreatorHistoryInput {
 
 function days(ms: number): number {
   return Math.floor(ms / DAY)
+}
+
+/**
+ * Migration rate = graduated launches / total launches, measured from
+ * persisted history only. Null when the creator has no observed launches.
+ */
+export function migrationRate(history: {
+  totalLaunches: number
+  graduatedLaunches: number
+}): number | null {
+  if (history.totalLaunches <= 0) return null
+  return history.graduatedLaunches / history.totalLaunches
+}
+
+/**
+ * Deterministic GOOD score from the migration rate alone.
+ *
+ * Continuous piecewise-linear mapping — the score grows smoothly with the
+ * measured rate instead of stepping at hard thresholds:
+ *
+ *   score(rate) = 60 + (min(rate, 0.7) − 0.3) × 50 + max(0, rate − 0.7) × 100
+ *
+ * which reproduces the documented anchor points exactly:
+ *   30% → 60 · 40% → 65 · 50% → 70 · 60% → 75 · 70% → 80 · 80% → 90 · ≥90% → 100
+ *
+ * Only meaningful for rates ≥ {@link GOOD_MIGRATION_RATE}; clamped to 100.
+ */
+export function migrationBaseScore(rate: number): number {
+  const r = Math.min(1, Math.max(GOOD_MIGRATION_RATE, rate))
+  const gentle = 60 + (Math.min(r, 0.7) - GOOD_MIGRATION_RATE) * 50
+  const steep = Math.max(0, r - 0.7) * 100
+  return Math.round(Math.min(SCORE_MAX, gentle + steep))
+}
+
+/** Human-readable migration rate, e.g. "33.3%" / "50%". */
+function formatRate(rate: number): string {
+  return `${Math.round(rate * 1000) / 10}%`
 }
 
 function formatGap(ms: number): string {
@@ -108,6 +148,14 @@ export function computeLaunchScore(history: CreatorHistoryInput): LaunchScore {
   if (history.totalLaunches === 0) {
     breakdown.push({ label: 'First observed launch from this creator (no history)', points: 0 })
     return finalize(breakdown)
+  }
+
+  // --- Migration rate ≥ 30%: the rate becomes the primary signal and the ----
+  // launch is scored by the dedicated migration model (60 at 30%, rising
+  // smoothly with the measured rate).
+  const rate = migrationRate(history)
+  if (rate != null && rate >= GOOD_MIGRATION_RATE) {
+    return scoreByMigrationRate(history, rate)
   }
 
   // --- Graduations: the strongest positive signal we can measure. ----------
@@ -179,6 +227,67 @@ export function computeLaunchScore(history: CreatorHistoryInput): LaunchScore {
   return finalize(breakdown)
 }
 
+/**
+ * Score a creator whose migration rate clears {@link GOOD_MIGRATION_RATE}.
+ *
+ * The rate is the primary driver: the base score comes straight from
+ * {@link migrationBaseScore} and is itemised as one explicit "Migration rate"
+ * factor on top of the common baseline, so the breakdown still sums to the
+ * score. Rug history and heavy 24h launch frequency apply smaller secondary
+ * penalties; graduation count, creator age and a healthy launch frequency are
+ * always listed (as 0-point facts) so the hover breakdown explains every point
+ * without disturbing the documented rate→score mapping.
+ */
+function scoreByMigrationRate(history: CreatorHistoryInput, rate: number): LaunchScore {
+  const base = migrationBaseScore(rate)
+  const breakdown: ScoreFactor[] = [
+    { label: 'Baseline', points: BASELINE },
+    {
+      label: `Migration rate ${formatRate(rate)}: ${history.graduatedLaunches} of ${history.totalLaunches} launches graduated`,
+      points: base - BASELINE
+    }
+  ]
+
+  // --- Rug history: secondary penalty, itemised even when clean. ------------
+  if (history.ruggedLaunches > 0) {
+    breakdown.push({
+      label: `${history.ruggedLaunches} known rug${history.ruggedLaunches > 1 ? 's' : ''} in history`,
+      points: -Math.min(12, history.ruggedLaunches * 4)
+    })
+  } else {
+    breakdown.push({ label: 'No known rugs in history', points: 0 })
+  }
+
+  // --- Launch frequency over the last 24 hours. ------------------------------
+  const l24 = history.launches24h
+  if (l24 >= 10) {
+    breakdown.push({ label: `Launch-farm pace: ${l24} launches in 24h`, points: -20 })
+  } else if (l24 >= 6) {
+    breakdown.push({ label: `${l24} launches in the last 24h`, points: -12 })
+  } else if (l24 >= 3) {
+    breakdown.push({ label: `${l24} launches in the last 24h`, points: -6 })
+  } else {
+    breakdown.push({
+      label:
+        l24 > 0
+          ? `${l24} launch${l24 > 1 ? 'es' : ''} in the last 24h (healthy frequency)`
+          : 'No other launches in the last 24h (healthy frequency)',
+      points: 0
+    })
+  }
+
+  // --- Observed creator age: informational, so the rate→score mapping stays
+  // exactly the documented formula. -------------------------------------------
+  if (history.firstSeenAt != null) {
+    breakdown.push({
+      label: `Creator first seen ${formatGap(history.now - history.firstSeenAt)} ago`,
+      points: 0
+    })
+  }
+
+  return finalize(breakdown)
+}
+
 function finalize(breakdown: ScoreFactor[]): LaunchScore {
   const raw = breakdown.reduce((sum, f) => sum + f.points, 0)
   const score = Math.min(SCORE_MAX, Math.max(SCORE_MIN, raw))
@@ -187,12 +296,37 @@ function finalize(breakdown: ScoreFactor[]): LaunchScore {
 
 /**
  * Deterministic trading verdict, derived from the same measured history that
- * produced the score. Precedence: HIGH RISK → IGNORE → GOOD → WATCH.
- * Every verdict ships with the concrete facts that triggered it.
+ * produced the score.
+ *
+ * GOOD is governed by the migration rate alone:
+ *   migration rate < 30% → never GOOD · migration rate ≥ 30% → GOOD.
+ * Below that bar the precedence is HIGH RISK → IGNORE → WATCH. Every verdict
+ * ships with the concrete facts that triggered it.
  */
 export function decideVerdict(history: CreatorHistoryInput, score: number): VerdictResult {
   const facts: string[] = []
   const type = classifyCreator(history)
+
+  // GOOD: the measured migration rate clears the 30% bar. The reasons spell
+  // out migration rate, graduation count, rug history, launch frequency and
+  // creator age so the verdict is fully explainable.
+  const rate = migrationRate(history)
+  if (rate != null && rate >= GOOD_MIGRATION_RATE) {
+    const reasons = [
+      `Migration rate ${formatRate(rate)}: ${history.graduatedLaunches} of ${history.totalLaunches} launches graduated`,
+      history.ruggedLaunches > 0
+        ? `${history.ruggedLaunches} known rug${history.ruggedLaunches > 1 ? 's' : ''} in history`
+        : 'No known rugs observed',
+      history.launches24h > 0
+        ? `${history.launches24h} launch${history.launches24h > 1 ? 'es' : ''} in the last 24h`
+        : 'No other launches in the last 24h'
+    ]
+    if (history.firstSeenAt != null) {
+      const age = history.now - history.firstSeenAt
+      reasons.push(`Creator first seen ${age >= DAY ? `${days(age)}d` : formatGap(age)} ago`)
+    }
+    return { verdict: 'good', reasons }
+  }
 
   if (history.totalLaunches === 0) {
     facts.push('First observed launch from this creator')
@@ -234,18 +368,6 @@ export function decideVerdict(history: CreatorHistoryInput, score: number): Verd
     return { verdict: 'ignore', reasons: [`Score ${score} below attention threshold`, ...facts] }
   }
 
-  // GOOD requires positive measured evidence, not just absence of negatives.
-  if (
-    history.graduatedLaunches >= 1 &&
-    history.ruggedLaunches === 0 &&
-    history.launches24h <= 2 &&
-    score >= 65
-  ) {
-    return {
-      verdict: 'good',
-      reasons: ['Previous graduated token, no rugs, healthy launch frequency', ...facts]
-    }
-  }
-
+  // Below the 30% migration bar a launch is never GOOD — it stays WATCH.
   return { verdict: 'watch', reasons: facts }
 }
