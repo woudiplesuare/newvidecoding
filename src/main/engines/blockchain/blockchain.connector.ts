@@ -2,7 +2,6 @@ import { BaseEngine } from '../engine.types'
 import { createLogger } from '@main/lib/logger'
 import { settingsService } from '@main/services/settings.service'
 import type { ChainProvider, DetectedLaunchEvent, WatchTarget } from './provider.types'
-import { SimulatedChainProvider } from './providers/simulated.provider'
 import { EvmChainProvider } from './providers/evm.provider'
 import { PumpFunChainProvider } from './providers/pumpfun.provider'
 
@@ -14,21 +13,15 @@ export type { ChainProvider, DetectedLaunchEvent, WatchTarget } from './provider
  * Fans watch targets out to registered {@link ChainProvider}s and collects the
  * launches they detect.
  *
- * Two provider "modes" exist:
- *  - **live** (production default) — the {@link PumpFunChainProvider} streams
- *    real token creations from the Pump.fun program over a Solana WebSocket
- *    subscription and pushes them through {@link onLiveLaunch} listeners the
- *    moment they are decoded.
- *  - **simulation** — the {@link SimulatedChainProvider} fabricates launches so
- *    the pipeline is observable offline/demoable.
- *
- * The Monitoring Engine chooses the mode each poll based on user settings, so
- * flipping the "simulated activity" toggle takes effect without a restart.
+ * The {@link PumpFunChainProvider} streams real token creations from the
+ * Pump.fun program over a Solana WebSocket subscription and pushes them
+ * through {@link onLiveLaunch} listeners the moment they are decoded. Every
+ * event in the pipeline originates from a real on-chain transaction — there is
+ * no synthetic/demo data source.
  */
 export class BlockchainConnector extends BaseEngine {
   readonly name = 'BlockchainConnector'
 
-  private readonly simulated = new SimulatedChainProvider()
   private readonly pumpFun = new PumpFunChainProvider()
   private readonly liveProviders: ChainProvider[] = [new EvmChainProvider(), this.pumpFun]
   private liveListener: ((event: DetectedLaunchEvent) => void) | null = null
@@ -47,7 +40,6 @@ export class BlockchainConnector extends BaseEngine {
     const { solanaRpcUrl } = settingsService.getAll()
     await this.pumpFun.configure(solanaRpcUrl)
 
-    await this.simulated.start()
     await Promise.all(this.liveProviders.map((p) => p.start()))
     this.state = 'running'
     this.startedAt = Date.now()
@@ -57,7 +49,6 @@ export class BlockchainConnector extends BaseEngine {
 
   async stop(): Promise<void> {
     this.state = 'stopping'
-    await this.simulated.stop()
     await Promise.all(this.liveProviders.map((p) => p.stop()))
     this.state = 'idle'
     this.startedAt = null
@@ -77,17 +68,12 @@ export class BlockchainConnector extends BaseEngine {
   }
 
   /**
-   * Poll the appropriate providers for the given targets and return every
-   * launch detected. In simulation mode only the simulated provider runs;
-   * otherwise each live provider handles the targets it supports. The
-   * Pump.fun firehose ignores targets entirely (it observes every launch),
-   * so in live mode the poll runs even with an empty watchlist.
+   * Poll every provider for the given targets and return the launches
+   * detected. The Pump.fun firehose ignores targets entirely (it observes
+   * every launch), so the poll runs even with an empty watchlist — it drains
+   * any events buffered before the push listener was registered.
    */
-  async poll(targets: WatchTarget[], simulation: boolean): Promise<DetectedLaunchEvent[]> {
-    if (simulation) {
-      return targets.length > 0 ? this.simulated.poll(targets) : []
-    }
-
+  async poll(targets: WatchTarget[]): Promise<DetectedLaunchEvent[]> {
     const results = await Promise.all(
       this.liveProviders.map((provider) => {
         if (provider === this.pumpFun) return provider.poll([])

@@ -72,16 +72,6 @@ export function SettingsPage() {
         <CardBody className="space-y-4">
           <Row
             icon={<Radar size={16} />}
-            title="Simulation mode (demo)"
-            description="Replace the live Pump.fun feed with synthetic launches. Leave off for real monitoring."
-          >
-            <Toggle
-              checked={settings.simulationEnabled}
-              onChange={(v) => set('simulationEnabled', v)}
-            />
-          </Row>
-          <Row
-            icon={<Radar size={16} />}
             title="Solana RPC endpoint"
             description="HTTPS JSON-RPC URL used for the live feed (WebSocket derived automatically). A dedicated provider is recommended over the public endpoint."
           >
@@ -110,7 +100,7 @@ export function SettingsPage() {
           <Row
             icon={<Radar size={16} />}
             title="Poll interval (ms)"
-            description="How often simulation mode generates activity (live mode streams in real time)"
+            description="How often the engine drains buffered provider events (the Pump.fun feed itself streams in real time)"
           >
             <div className="w-32">
               <Input
