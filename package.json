@@ -24,7 +24,7 @@
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "lint": "eslint . --ext .ts,.tsx --cache",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\"",
-    "smoke": "node scripts/smoke/decoder.smoke.mjs",
+    "smoke": "node scripts/smoke/decoder.smoke.mjs && node scripts/smoke/score.smoke.mjs && node scripts/smoke/run-pipeline.mjs",
     "smoke:live": "node scripts/smoke/live-feed.smoke.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",

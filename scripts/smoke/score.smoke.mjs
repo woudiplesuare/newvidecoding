@@ -1,0 +1,285 @@
+/**
+ * Offline smoke test for the deterministic launch-score model and the
+ * bonding-curve decoder — the two pure modules behind the trading terminal.
+ *
+ * Asserts:
+ *  - scores are deterministic (same history → same score/breakdown)
+ *  - the breakdown always sums to the (unclamped) score
+ *  - known histories map to the expected verdicts and creator types
+ *  - the bonding-curve decoder recovers spec-exact account bytes and rejects
+ *    foreign accounts
+ *
+ * Run: npm run smoke
+ */
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { loadCurveDecoder, loadScoreModel } from './lib.mjs'
+
+const { computeLaunchScore, decideVerdict, classifyCreator } = await loadScoreModel()
+const { decodeBondingCurveAccount, computeCurveMarket } = await loadCurveDecoder()
+
+const MINUTE = 60_000
+const HOUR = 60 * MINUTE
+const DAY = 24 * HOUR
+const NOW = 1_750_000_000_000
+
+const history = (overrides = {}) => ({
+  totalLaunches: 0,
+  launches24h: 0,
+  launches7d: 0,
+  graduatedLaunches: 0,
+  ruggedLaunches: 0,
+  firstSeenAt: null,
+  lastSeenAt: null,
+  now: NOW,
+  ...overrides
+})
+
+const checks = []
+const check = (name, fn) => checks.push([name, fn])
+
+// ---------------------------------------------------------------------------
+// Score model
+// ---------------------------------------------------------------------------
+
+check('first-time creator scores the neutral baseline with an explanation', () => {
+  const { score, breakdown } = computeLaunchScore(history())
+  assert.equal(score, 50)
+  assert.ok(breakdown.some((f) => f.label.includes('First observed launch')))
+})
+
+check('scores are deterministic and the breakdown sums to the score', () => {
+  const h = history({
+    totalLaunches: 5,
+    launches24h: 1,
+    launches7d: 3,
+    graduatedLaunches: 1,
+    firstSeenAt: NOW - 45 * DAY,
+    lastSeenAt: NOW - 2 * DAY
+  })
+  const a = computeLaunchScore(h)
+  const b = computeLaunchScore(h)
+  assert.deepEqual(a, b)
+  const sum = a.breakdown.reduce((s, f) => s + f.points, 0)
+  assert.equal(a.score, Math.min(100, Math.max(0, sum)))
+})
+
+check('proven builder scores high: graduation + age + healthy spacing', () => {
+  const { score, breakdown } = computeLaunchScore(
+    history({
+      totalLaunches: 4,
+      launches24h: 0,
+      launches7d: 1,
+      graduatedLaunches: 2,
+      firstSeenAt: NOW - 90 * DAY,
+      lastSeenAt: NOW - 3 * DAY
+    })
+  )
+  // 50 + 30 (2 graduations) + 10 (no 24h activity) + 5 (spacing) + 10 (age)
+  assert.equal(score, 100)
+  assert.ok(breakdown.some((f) => f.label.includes('graduated')))
+})
+
+check('launch farm scores near zero', () => {
+  const { score } = computeLaunchScore(
+    history({
+      totalLaunches: 40,
+      launches24h: 15,
+      launches7d: 40,
+      firstSeenAt: NOW - 2 * DAY,
+      lastSeenAt: NOW - 4 * MINUTE
+    })
+  )
+  // 50 - 30 (farm pace) - 10 (7d volume) - 15 (4m gap) - 10 (no graduations at 40)
+  assert.equal(score, 0)
+})
+
+check('rug history is penalised and itemised', () => {
+  const { score, breakdown } = computeLaunchScore(
+    history({
+      totalLaunches: 3,
+      ruggedLaunches: 1,
+      launches24h: 0,
+      firstSeenAt: NOW - 10 * DAY,
+      lastSeenAt: NOW - 5 * DAY
+    })
+  )
+  // 50 - 20 (rug) + 10 (quiet 24h) + 5 (spacing) + 5 (age 10d)
+  assert.equal(score, 50)
+  const rug = breakdown.find((f) => f.label.includes('rug'))
+  assert.equal(rug.points, -20)
+})
+
+// ---------------------------------------------------------------------------
+// Verdicts
+// ---------------------------------------------------------------------------
+
+check('first launch → WATCH with the fact stated', () => {
+  const h = history()
+  const { verdict, reasons } = decideVerdict(h, computeLaunchScore(h).score)
+  assert.equal(verdict, 'watch')
+  assert.ok(reasons.some((r) => r.includes('First observed launch')))
+})
+
+check('farm behaviour → HIGH RISK', () => {
+  const h = history({ totalLaunches: 30, launches24h: 12, launches7d: 30 })
+  const { verdict } = decideVerdict(h, computeLaunchScore(h).score)
+  assert.equal(verdict, 'high_risk')
+})
+
+check('serial deployer with no graduations → IGNORE', () => {
+  const h = history({
+    totalLaunches: 9,
+    launches24h: 7,
+    launches7d: 9,
+    graduatedLaunches: 0,
+    firstSeenAt: NOW - 40 * DAY,
+    lastSeenAt: NOW - 2 * HOUR
+  })
+  const { verdict, reasons } = decideVerdict(h, computeLaunchScore(h).score)
+  assert.equal(verdict, 'ignore')
+  assert.ok(reasons.some((r) => r.includes('Serial deployer')))
+})
+
+check('graduated + clean + calm → GOOD', () => {
+  const h = history({
+    totalLaunches: 3,
+    launches24h: 0,
+    launches7d: 1,
+    graduatedLaunches: 1,
+    firstSeenAt: NOW - 60 * DAY,
+    lastSeenAt: NOW - 5 * DAY
+  })
+  const { verdict, reasons } = decideVerdict(h, computeLaunchScore(h).score)
+  assert.equal(verdict, 'good')
+  assert.ok(reasons.length > 0)
+})
+
+// ---------------------------------------------------------------------------
+// Creator classification
+// ---------------------------------------------------------------------------
+
+check('creator types follow the documented rules', () => {
+  assert.equal(classifyCreator(history()), 'new')
+  assert.equal(classifyCreator(history({ totalLaunches: 12, launches24h: 11 })), 'farm')
+  assert.equal(classifyCreator(history({ totalLaunches: 3, ruggedLaunches: 1 })), 'high_risk')
+  assert.equal(classifyCreator(history({ totalLaunches: 6, launches24h: 5 })), 'serial')
+  assert.equal(
+    classifyCreator(history({ totalLaunches: 4, graduatedLaunches: 1, launches24h: 1 })),
+    'builder'
+  )
+  assert.equal(classifyCreator(history({ totalLaunches: 2 })), 'occasional')
+  // A grinder with ≥10 daily launches but a real graduation is serial, not farm.
+  assert.equal(
+    classifyCreator(history({ totalLaunches: 30, launches24h: 11, graduatedLaunches: 1 })),
+    'serial'
+  )
+})
+
+// ---------------------------------------------------------------------------
+// Bonding-curve decoder
+// ---------------------------------------------------------------------------
+
+const u64 = (n) => {
+  const b = Buffer.alloc(8)
+  b.writeBigUInt64LE(BigInt(n))
+  return b
+}
+
+function buildCurveAccount({
+  virtualToken,
+  virtualSol,
+  realToken,
+  realSol,
+  totalSupply,
+  complete
+}) {
+  return Buffer.concat([
+    createHash('sha256').update('account:BondingCurve').digest().subarray(0, 8),
+    u64(virtualToken),
+    u64(virtualSol),
+    u64(realToken),
+    u64(realSol),
+    u64(totalSupply),
+    Buffer.from([complete ? 1 : 0])
+  ])
+}
+
+check('decodes a fresh bonding curve (nothing sold)', () => {
+  const buf = buildCurveAccount({
+    virtualToken: 1_073_000_000_000_000n,
+    virtualSol: 30_000_000_000n,
+    realToken: 793_100_000_000_000n,
+    realSol: 0n,
+    totalSupply: 1_000_000_000_000_000n,
+    complete: false
+  })
+  const state = decodeBondingCurveAccount(buf)
+  assert.ok(state)
+  const market = computeCurveMarket(state)
+  assert.equal(market.solRaised, 0)
+  assert.equal(market.curveProgress, 0)
+  assert.equal(market.tokenSupply, 1_000_000_000)
+  // mcap = (30 SOL / 1.073B tokens) × 1B tokens ≈ 27.96 SOL
+  assert.ok(Math.abs(market.marketCapSol - 27.96) < 0.01)
+  assert.equal(market.complete, false)
+})
+
+check('decodes a half-sold curve and a completed curve', () => {
+  const half = computeCurveMarket(
+    decodeBondingCurveAccount(
+      buildCurveAccount({
+        virtualToken: 500_000_000_000_000n,
+        virtualSol: 64_380_000_000n,
+        realToken: 396_550_000_000_000n,
+        realSol: 34_380_000_000n,
+        totalSupply: 1_000_000_000_000_000n,
+        complete: false
+      })
+    )
+  )
+  assert.ok(Math.abs(half.curveProgress - 0.5) < 0.001)
+  assert.ok(Math.abs(half.solRaised - 34.38) < 0.001)
+
+  const done = computeCurveMarket(
+    decodeBondingCurveAccount(
+      buildCurveAccount({
+        virtualToken: 279_900_000_000_000n,
+        virtualSol: 115_005_359_056n,
+        realToken: 0n,
+        realSol: 85_005_359_056n,
+        totalSupply: 1_000_000_000_000_000n,
+        complete: true
+      })
+    )
+  )
+  assert.equal(done.curveProgress, 1)
+  assert.equal(done.complete, true)
+})
+
+check('rejects foreign accounts and truncated buffers', () => {
+  assert.equal(decodeBondingCurveAccount(Buffer.alloc(0)), null)
+  assert.equal(decodeBondingCurveAccount(Buffer.alloc(48)), null)
+  const wrong = Buffer.concat([Buffer.alloc(8, 0xab), Buffer.alloc(41)])
+  assert.equal(decodeBondingCurveAccount(wrong), null)
+})
+
+// ---------------------------------------------------------------------------
+
+console.log('Score model + bonding-curve smoke test')
+let failed = 0
+for (const [name, fn] of checks) {
+  try {
+    fn()
+    console.log(`  ✔ ${name}`)
+  } catch (error) {
+    failed++
+    console.error(`  ✘ ${name}`)
+    console.error(error)
+  }
+}
+if (failed > 0) {
+  console.error(`\n${failed} of ${checks.length} checks failed ❌`)
+  process.exit(1)
+}
+console.log(`\nAll ${checks.length} score/curve checks passed ✅`)

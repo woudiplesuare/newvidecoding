@@ -25,8 +25,8 @@ export interface DetectedLaunchEvent {
   signature?: string | null
   /** Off-chain metadata URI attached to the token, when available. */
   metadataUri?: string | null
-  /** Provisional score attached by the provider; refined later by the Alpha engine. */
-  alphaScore: number
+  /** Bonding-curve account address (Pump.fun), when the source exposes it. */
+  bondingCurve?: string | null
   marketCapUsd: number | null
   liquidityUsd: number | null
   timestamp: number

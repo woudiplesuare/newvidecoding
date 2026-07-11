@@ -1,6 +1,7 @@
 export * from './developer'
 export * from './wallet'
 export * from './launch'
+export * from './creator'
 export * from './statistic'
 export * from './notification'
 export * from './setting'

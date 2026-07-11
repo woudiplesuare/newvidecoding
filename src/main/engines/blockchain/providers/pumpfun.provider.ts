@@ -6,9 +6,6 @@ import { PUMP_FUN_PROGRAM_ID, decodeCreateEventsFromLogs } from '../pumpfun.deco
 
 const log = createLogger('PumpFunProvider')
 
-/** Baseline score for a launch by a creator we know nothing about yet. */
-const UNKNOWN_CREATOR_ALPHA = 35
-
 /** How often the watchdog checks the subscription's pulse. */
 const WATCHDOG_INTERVAL_MS = 30_000
 /**
@@ -216,7 +213,7 @@ export class PumpFunChainProvider implements ChainProvider {
         symbol: event.symbol,
         signature: logs.signature,
         metadataUri: event.uri || null,
-        alphaScore: UNKNOWN_CREATOR_ALPHA,
+        bondingCurve: event.bondingCurve,
         marketCapUsd: null,
         liquidityUsd: null,
         timestamp: event.timestamp

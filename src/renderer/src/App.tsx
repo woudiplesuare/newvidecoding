@@ -16,6 +16,7 @@ export function App() {
   const loadSettings = useSettingsStore((s) => s.load)
   const loadNotifications = useNotificationStore((s) => s.load)
   const prependLaunch = useLaunchStore((s) => s.prepend)
+  const applyLaunchUpdates = useLaunchStore((s) => s.applyUpdates)
 
   useEffect(() => {
     loadSettings()
@@ -24,15 +25,19 @@ export function App() {
     const unsubscribeLaunch = api.events.onLaunch((launch) => {
       prependLaunch(launch)
     })
+    const unsubscribeLaunchUpdates = api.events.onLaunchesUpdated((launches) => {
+      applyLaunchUpdates(launches)
+    })
     const unsubscribeNotification = api.events.onNotification(() => {
       loadNotifications()
     })
 
     return () => {
       unsubscribeLaunch()
+      unsubscribeLaunchUpdates()
       unsubscribeNotification()
     }
-  }, [loadSettings, loadNotifications, prependLaunch])
+  }, [loadSettings, loadNotifications, prependLaunch, applyLaunchUpdates])
 
   return <RouterProvider router={router} />
 }

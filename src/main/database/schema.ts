@@ -96,10 +96,24 @@ export const launches = sqliteTable(
     signature: text('signature'),
     /** Off-chain metadata URI attached to the token, when the source exposes one. */
     metadataUri: text('metadata_uri'),
+    /** Pump.fun bonding-curve account for the token, when known. */
+    bondingCurveAddress: text('bonding_curve_address'),
     status: text('status').notNull().default('detected'),
     marketCapUsd: real('market_cap_usd'),
     liquidityUsd: real('liquidity_usd'),
     alphaScore: real('alpha_score').notNull().default(0),
+    /** JSON array of `{ label, points }` factors composing the score. */
+    scoreBreakdown: text('score_breakdown'),
+    /** Deterministic trading verdict: good | watch | ignore | high_risk. */
+    verdict: text('verdict'),
+    /** JSON array of human-readable facts backing the verdict. */
+    verdictReasons: text('verdict_reasons'),
+    /** On-chain bonding-curve market state (decoded, never estimated). */
+    marketCapSol: real('market_cap_sol'),
+    solRaised: real('sol_raised'),
+    curveProgress: real('curve_progress'),
+    tokenSupply: real('token_supply'),
+    marketUpdatedAt: integer('market_updated_at'),
     launchedAt: integer('launched_at'),
     detectedAt: integer('detected_at').notNull().default(now),
     createdAt: integer('created_at').notNull().default(now),
