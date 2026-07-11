@@ -1,8 +1,17 @@
-import { desc, eq, gte, and } from 'drizzle-orm'
-import type { CreateLaunchInput, Launch, LaunchStatus } from '@shared/types'
+import { desc, eq, gte, and, isNotNull, isNull, or, sql } from 'drizzle-orm'
+import type { CreateLaunchInput, CreatorSummary, Launch, LaunchStatus } from '@shared/types'
 import type { Chain } from '@shared/constants'
 import { developers, launches, type LaunchRow } from '@main/database/schema'
 import { BaseRepository } from './base.repository'
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Local-midnight bucket key for a timestamp. */
+function startOfDay(epochMs: number): number {
+  const d = new Date(epochMs)
+  d.setHours(0, 0, 0, 0)
+  return d.getTime()
+}
 
 function mapRow(row: LaunchRow): Launch {
   return {
@@ -37,12 +46,27 @@ export class LaunchRepository extends BaseRepository {
       .map(mapRow)
   }
 
-  /** Recent launches joined with the owning developer's name for list views. */
+  /**
+   * Recent launches joined with the owning developer's name for list views.
+   * Launches recorded before their creator was tracked have no `developerId`,
+   * so those fall back to matching the creator wallet — a developer tracked
+   * *after* a launch still gets named retroactively.
+   */
   findAllDetailed(limit = 100): Launch[] {
     const rows = this.db
       .select({ launch: launches, developerName: developers.name })
       .from(launches)
-      .leftJoin(developers, eq(launches.developerId, developers.id))
+      .leftJoin(
+        developers,
+        or(
+          eq(launches.developerId, developers.id),
+          and(
+            isNull(launches.developerId),
+            eq(launches.creatorAddress, developers.primaryAddress),
+            eq(launches.chain, developers.chain)
+          )
+        )
+      )
       .orderBy(desc(launches.detectedAt))
       .limit(limit)
       .all()
@@ -66,6 +90,87 @@ export class LaunchRepository extends BaseRepository {
       .orderBy(desc(launches.detectedAt))
       .all()
       .map(mapRow)
+  }
+
+  /**
+   * Aggregate real creator wallets discovered from recorded launches, most
+   * recently active first. Joined against `developers` so the UI can tell
+   * which creators are already tracked.
+   */
+  creatorSummaries(limit = 50): CreatorSummary[] {
+    const rows = this.db
+      .select({
+        address: launches.creatorAddress,
+        chain: launches.chain,
+        launchCount: sql<number>`count(*)`,
+        firstSeenAt: sql<number>`min(${launches.detectedAt})`,
+        lastSeenAt: sql<number>`max(${launches.detectedAt})`,
+        lastSymbol: sql<string | null>`(
+          select l2.symbol from launches l2
+          where l2.creator_address = ${launches.creatorAddress} and l2.chain = ${launches.chain}
+          order by l2.detected_at desc limit 1
+        )`,
+        developerId: developers.id,
+        developerName: developers.name
+      })
+      .from(launches)
+      .leftJoin(
+        developers,
+        and(
+          eq(developers.primaryAddress, launches.creatorAddress),
+          eq(developers.chain, launches.chain)
+        )
+      )
+      .where(isNotNull(launches.creatorAddress))
+      .groupBy(launches.creatorAddress, launches.chain)
+      .orderBy(desc(sql`max(${launches.detectedAt})`))
+      .limit(limit)
+      .all()
+
+    return rows.map((r) => ({
+      address: r.address as string,
+      chain: r.chain as Chain,
+      launchCount: Number(r.launchCount),
+      firstSeenAt: Number(r.firstSeenAt),
+      lastSeenAt: Number(r.lastSeenAt),
+      lastSymbol: r.lastSymbol ?? null,
+      developerId: r.developerId ?? null,
+      developerName: r.developerName ?? null
+    }))
+  }
+
+  /**
+   * Real per-day launch aggregates (count + average alpha) derived straight
+   * from the `launches` table. Buckets are local-midnight epoch-ms keys.
+   */
+  dailyStats(days = 14): Array<{ bucketStart: number; count: number; avgAlpha: number }> {
+    const since = startOfDay(Date.now()) - (days - 1) * DAY_MS
+    const rows = this.db
+      .select({ detectedAt: launches.detectedAt, alphaScore: launches.alphaScore })
+      .from(launches)
+      .where(gte(launches.detectedAt, since))
+      .all()
+
+    const buckets = new Map<number, { count: number; alphaSum: number }>()
+    for (const row of rows) {
+      const key = startOfDay(row.detectedAt)
+      const bucket = buckets.get(key) ?? { count: 0, alphaSum: 0 }
+      bucket.count += 1
+      bucket.alphaSum += row.alphaScore
+      buckets.set(key, bucket)
+    }
+
+    const out: Array<{ bucketStart: number; count: number; avgAlpha: number }> = []
+    for (let i = 0; i < days; i++) {
+      const key = since + i * DAY_MS
+      const bucket = buckets.get(key)
+      out.push({
+        bucketStart: key,
+        count: bucket?.count ?? 0,
+        avgAlpha: bucket ? Math.round((bucket.alphaSum / bucket.count) * 100) / 100 : 0
+      })
+    }
+    return out
   }
 
   countSince(sinceEpochMs: number): number {

@@ -51,3 +51,22 @@ export interface CreateLaunchInput {
   alphaScore?: number
   launchedAt?: number | null
 }
+
+/**
+ * Aggregated view of a creator wallet discovered from detected launches.
+ * Powers the "Discovered creators" panel on the Developers page — every row is
+ * derived from real launches recorded by the monitoring pipeline.
+ */
+export interface CreatorSummary {
+  address: string
+  chain: Chain
+  /** Number of launches recorded for this creator. */
+  launchCount: number
+  firstSeenAt: number
+  lastSeenAt: number
+  /** Symbol of this creator's most recent launch. */
+  lastSymbol: string | null
+  /** Populated when the wallet is already tracked as a developer. */
+  developerId: number | null
+  developerName: string | null
+}

@@ -1,7 +1,12 @@
 import { app } from 'electron'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { DATABASE_FILE_NAME } from '@shared/constants'
+
+// The main bundle is ESM (`type: module`), where the CJS `__dirname` global
+// does not exist — derive it from the module URL instead.
+const __dirname = dirname(fileURLToPath(import.meta.url))
 
 /**
  * Centralised filesystem path resolution for the main process.

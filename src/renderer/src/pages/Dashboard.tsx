@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Activity, Bell, Radar, Rocket, TrendingUp, Users } from 'lucide-react'
-import type { DashboardSummary, HistoryEntry } from '@shared/types'
-import { Badge, Card, CardBody, CardHeader, EmptyState, LoadingState, StatCard } from '@renderer/components/ui'
+import type { DashboardSummary, HistoryEntry, Launch } from '@shared/types'
+import { Badge, Card, CardBody, CardHeader, CopyButton, EmptyState, LoadingState, StatCard } from '@renderer/components/ui'
 import type { BadgeProps } from '@renderer/components/ui'
 import { api } from '@renderer/lib/api'
-import { formatScore, timeAgo } from '@renderer/lib/format'
+import { formatDateTime, formatScore, shortenAddress, timeAgo } from '@renderer/lib/format'
+import { pumpFunTokenUrl } from '@renderer/lib/links'
 
 const TIER_TONE: Record<string, BadgeProps['tone']> = {
   unrated: 'neutral',
@@ -18,14 +19,16 @@ const TIER_TONE: Record<string, BadgeProps['tone']> = {
 export function DashboardPage() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null)
   const [history, setHistory] = useState<HistoryEntry[]>([])
+  const [latest, setLatest] = useState<Launch[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     const refresh = (): void => {
-      Promise.all([api.statistics.dashboard(), api.history.list(8)])
-        .then(([s, h]) => {
+      Promise.all([api.statistics.dashboard(), api.history.list(8), api.launches.list(6)])
+        .then(([s, h, l]) => {
           setSummary(s)
           setHistory(h)
+          setLatest(l)
         })
         .finally(() => setLoading(false))
     }
@@ -68,6 +71,61 @@ export function DashboardPage() {
           accent="warning"
         />
       </div>
+
+      {/* Latest real launches from the live feed */}
+      <Card>
+        <CardHeader
+          title="Latest launches"
+          subtitle="Newest tokens detected by the live Pump.fun feed"
+          actions={
+            <Link to="/launches" className="text-xs font-medium text-brand hover:underline no-drag">
+              View all
+            </Link>
+          }
+        />
+        <CardBody className="p-0">
+          {latest.length === 0 ? (
+            <EmptyState
+              title="No launches detected yet"
+              description="New Pump.fun tokens appear here in real time."
+            />
+          ) : (
+            <ul className="divide-y divide-terminal-border">
+              {latest.map((launch) => (
+                <li key={launch.id} className="flex items-center gap-3 px-4 py-2.5">
+                  <Rocket size={14} className="shrink-0 text-brand" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm text-content-primary">
+                      <span className="font-medium">{launch.symbol}</span>{' '}
+                      <span className="text-content-muted">· {launch.name}</span>
+                    </p>
+                    <p className="flex items-center gap-1 font-mono text-2xs text-content-muted">
+                      {shortenAddress(launch.tokenAddress)}
+                      <CopyButton value={launch.tokenAddress} />
+                    </p>
+                  </div>
+                  {launch.chain === 'solana' && (
+                    <a
+                      href={pumpFunTokenUrl(launch.tokenAddress)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="no-drag text-2xs font-medium text-content-secondary hover:text-brand"
+                    >
+                      Pump.fun
+                    </a>
+                  )}
+                  <span
+                    className="w-16 text-right font-mono text-2xs text-content-muted"
+                    title={formatDateTime(launch.detectedAt)}
+                  >
+                    {timeAgo(launch.detectedAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardBody>
+      </Card>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* Top developers */}

@@ -37,7 +37,8 @@ const api: RendererApi = {
     remove: (id) => invoke(IPC.tags.remove, id)
   },
   launches: {
-    list: (limit) => invoke(IPC.launches.list, limit)
+    list: (limit) => invoke(IPC.launches.list, limit),
+    creators: (limit) => invoke(IPC.launches.creators, limit)
   },
   notifications: {
     list: (query) => invoke(IPC.notifications.list, query),

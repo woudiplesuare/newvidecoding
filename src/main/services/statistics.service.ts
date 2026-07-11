@@ -30,8 +30,37 @@ export class StatisticsService {
     }
   }
 
+  /**
+   * Chart series. The two launch metrics are computed live from the
+   * `launches` table (real detections only); anything else falls back to
+   * recorded statistic snapshots.
+   */
   series(metric: string): Statistic[] {
+    if (metric === 'launches.detected.daily') {
+      return this.launchDailySeries(metric, (d) => d.count)
+    }
+    if (metric === 'alpha.average.daily') {
+      return this.launchDailySeries(metric, (d) => d.avgAlpha, true)
+    }
     return statisticRepository.findByMetric(metric)
+  }
+
+  private launchDailySeries(
+    metric: string,
+    pick: (d: { count: number; avgAlpha: number }) => number,
+    skipEmptyDays = false
+  ): Statistic[] {
+    return launchRepository
+      .dailyStats(14)
+      .filter((d) => !skipEmptyDays || d.count > 0)
+      .map((d, index) => ({
+        id: index + 1,
+        metric,
+        scope: null,
+        value: pick(d),
+        capturedAt: d.bucketStart,
+        createdAt: d.bucketStart
+      }))
   }
 }
 

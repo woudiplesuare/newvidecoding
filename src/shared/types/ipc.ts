@@ -6,7 +6,7 @@ import type {
 } from './developer'
 import type { AppNotification, CreateNotificationInput, NotificationQuery } from './notification'
 import type { DashboardSummary, Statistic } from './statistic'
-import type { Launch } from './launch'
+import type { CreatorSummary, Launch } from './launch'
 import type { AppSettings } from './setting'
 import type { HistoryEntry } from './history'
 import type { CreateTagInput, Tag, UpdateTagInput } from './tag'
@@ -32,7 +32,8 @@ export const IPC = {
     remove: 'tags:remove'
   },
   launches: {
-    list: 'launches:list'
+    list: 'launches:list',
+    creators: 'launches:creators'
   },
   notifications: {
     list: 'notifications:list',
@@ -91,6 +92,8 @@ export interface RendererApi {
   }
   launches: {
     list(limit?: number): Promise<Launch[]>
+    /** Real creator wallets aggregated from detected launches. */
+    creators(limit?: number): Promise<CreatorSummary[]>
   }
   notifications: {
     list(query?: NotificationQuery): Promise<AppNotification[]>
