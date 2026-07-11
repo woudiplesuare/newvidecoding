@@ -103,8 +103,9 @@ export class MonitoringEngine extends BaseEngine {
 
   /**
    * Enrich a raw on-chain event with a known developer identity: when the
-   * creator wallet matches a tracked developer, link the launch to them and
-   * lift the provisional score to the developer's own alpha score.
+   * creator wallet matches a tracked developer, link the launch to them. The
+   * launch score itself is always computed by the deterministic
+   * creator-history model in the launch service.
    */
   private attachDeveloper(event: DetectedLaunchEvent): DetectedLaunchEvent {
     if (event.developerId != null) return event
@@ -113,8 +114,7 @@ export class MonitoringEngine extends BaseEngine {
     return {
       ...event,
       developerId: developer.id,
-      developerName: developer.name,
-      alphaScore: Math.max(event.alphaScore, developer.alphaScore)
+      developerName: developer.name
     }
   }
 

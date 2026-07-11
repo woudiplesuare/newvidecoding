@@ -96,7 +96,6 @@ export class SimulatedChainProvider implements ChainProvider {
       tokenAddress: fakeTokenAddress(target.chain),
       name: meme.name,
       symbol: meme.symbol,
-      alphaScore: Math.round(45 + Math.random() * 50),
       marketCapUsd: marketCap,
       liquidityUsd: Math.round(marketCap * (0.05 + Math.random() * 0.15)),
       timestamp: Date.now()

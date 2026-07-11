@@ -1,31 +1,31 @@
-import { ALPHA_SCORE_MAX, ALPHA_SCORE_MIN } from '@shared/constants'
-import type { Developer, Launch } from '@shared/types'
+import type { ScoreFactor, LaunchVerdict } from '@shared/types'
+import type { Chain } from '@shared/constants'
 import { BaseEngine } from '../engine.types'
 import { createLogger } from '@main/lib/logger'
+import { launchRepository } from '@main/repositories'
+import {
+  computeLaunchScore,
+  decideVerdict,
+  type CreatorHistoryInput
+} from './score.model'
 
 const log = createLogger('AlphaScoreEngine')
 
-/** Weighted signals that will eventually feed the proprietary score. */
-export interface AlphaScoreFactors {
-  historicalSuccessRate: number
-  launchVelocity: number
-  liquidityQuality: number
-  holderDistribution: number
-  developerReputation: number
-}
-
-export interface AlphaScoreResult {
+export interface LaunchAssessment {
   score: number
-  factors: Partial<AlphaScoreFactors>
-  explanation: string
+  breakdown: ScoreFactor[]
+  verdict: LaunchVerdict
+  verdictReasons: string[]
 }
 
 /**
- * Computes the proprietary Alpha Score.
+ * Computes the deterministic launch score and trading verdict.
  *
- * STUB: returns a neutral, deterministic placeholder so the UI and persistence
- * layers have something to render. The real weighting model, back-testing and
- * calibration arrive in a later phase.
+ * The engine is a thin orchestrator: it loads the creator's *measured* launch
+ * history from SQLite and hands it to the pure functions in
+ * {@link ./score.model}, which itemise every point so the result can explain
+ * itself. Nothing is estimated: a creator with no history simply scores the
+ * neutral baseline with a "no history" factor.
  */
 export class AlphaScoreEngine extends BaseEngine {
   readonly name = 'AlphaScoreEngine'
@@ -33,36 +33,47 @@ export class AlphaScoreEngine extends BaseEngine {
   async start(): Promise<void> {
     this.state = 'running'
     this.startedAt = Date.now()
-    this.detail = 'stub — heuristic model not yet implemented'
-    log.info('Alpha score engine started (stub)')
+    this.detail = 'deterministic creator-history model'
+    log.info('Alpha score engine started')
   }
 
   async stop(): Promise<void> {
     this.state = 'idle'
     this.startedAt = null
-    log.info('Alpha score engine stopped (stub)')
+    log.info('Alpha score engine stopped')
   }
 
-  /** STUB scoring for a developer. */
-  scoreDeveloper(_developer: Developer): AlphaScoreResult {
-    return {
-      score: this.clamp(ALPHA_SCORE_MIN),
-      factors: {},
-      explanation: 'Alpha Score engine not yet implemented (foundation phase).'
+  /**
+   * Assess a launch by `creatorAddress` at instant `now`, using only launches
+   * recorded strictly before `now` (so the launch being scored never feeds its
+   * own score).
+   */
+  assessLaunch(creatorAddress: string | null, chain: Chain, now: number): LaunchAssessment {
+    const history = this.loadHistory(creatorAddress, chain, now)
+    const { score, breakdown } = computeLaunchScore(history)
+    const { verdict, reasons } = decideVerdict(history, score)
+    return { score, breakdown, verdict, verdictReasons: reasons }
+  }
+
+  private loadHistory(
+    creatorAddress: string | null,
+    chain: Chain,
+    now: number
+  ): CreatorHistoryInput {
+    if (!creatorAddress) {
+      return {
+        totalLaunches: 0,
+        launches24h: 0,
+        launches7d: 0,
+        graduatedLaunches: 0,
+        ruggedLaunches: 0,
+        firstSeenAt: null,
+        lastSeenAt: null,
+        now
+      }
     }
-  }
-
-  /** STUB scoring for a single launch. */
-  scoreLaunch(_launch: Launch): AlphaScoreResult {
-    return {
-      score: this.clamp(ALPHA_SCORE_MIN),
-      factors: {},
-      explanation: 'Alpha Score engine not yet implemented (foundation phase).'
-    }
-  }
-
-  private clamp(value: number): number {
-    return Math.min(ALPHA_SCORE_MAX, Math.max(ALPHA_SCORE_MIN, value))
+    const agg = launchRepository.aggregateByCreator(creatorAddress, chain, now)
+    return { ...agg, now }
   }
 }
 

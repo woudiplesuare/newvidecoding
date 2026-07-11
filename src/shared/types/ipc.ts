@@ -5,6 +5,7 @@ import type {
   UpdateDeveloperInput
 } from './developer'
 import type { AppNotification, CreateNotificationInput, NotificationQuery } from './notification'
+import type { CreatorStats } from './creator'
 import type { DashboardSummary, Statistic } from './statistic'
 import type { Launch } from './launch'
 import type { AppSettings } from './setting'
@@ -32,7 +33,12 @@ export const IPC = {
     remove: 'tags:remove'
   },
   launches: {
-    list: 'launches:list'
+    list: 'launches:list',
+    refreshMarket: 'launches:refreshMarket'
+  },
+  creators: {
+    stats: 'creators:stats',
+    launches: 'creators:launches'
   },
   notifications: {
     list: 'notifications:list',
@@ -53,7 +59,8 @@ export const IPC = {
     list: 'history:list'
   },
   system: {
-    version: 'system:version'
+    version: 'system:version',
+    openExternal: 'system:openExternal'
   },
   /**
    * Push channels: the main process emits these to the renderer (one-way). They
@@ -61,6 +68,7 @@ export const IPC = {
    */
   events: {
     launch: 'events:launch',
+    launchesUpdated: 'events:launchesUpdated',
     notification: 'events:notification',
     change: 'events:change'
   }
@@ -91,6 +99,12 @@ export interface RendererApi {
   }
   launches: {
     list(limit?: number): Promise<Launch[]>
+    /** Fetch + decode the launch's bonding curve on demand. Returns the updated launch. */
+    refreshMarket(id: number): Promise<Launch | null>
+  }
+  creators: {
+    stats(address: string, chain: string): Promise<CreatorStats>
+    launches(address: string, chain: string, limit?: number): Promise<Launch[]>
   }
   notifications: {
     list(query?: NotificationQuery): Promise<AppNotification[]>
@@ -112,6 +126,8 @@ export interface RendererApi {
   }
   system: {
     version(): Promise<{ app: string; electron: string; node: string; chrome: string }>
+    /** Open a whitelisted https URL in the default browser. */
+    openExternal(url: string): Promise<void>
   }
   /**
    * Subscriptions to main-process push events. Each returns an unsubscribe
@@ -119,6 +135,8 @@ export interface RendererApi {
    */
   events: {
     onLaunch(callback: (launch: Launch) => void): () => void
+    /** Market refreshes for already-listed launches (batched). */
+    onLaunchesUpdated(callback: (launches: Launch[]) => void): () => void
     onNotification(callback: (notification: AppNotification) => void): () => void
     onChange(callback: () => void): () => void
   }

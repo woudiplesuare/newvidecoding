@@ -15,6 +15,13 @@
       "when": 1783723551289,
       "tag": "0001_boring_carnage",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1783771018217,
+      "tag": "0002_sturdy_sentinels",
+      "breakpoints": true
     }
   ]
 }

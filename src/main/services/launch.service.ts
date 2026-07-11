@@ -5,6 +5,8 @@ import { notificationService } from './notification.service'
 import { settingsService } from './settings.service'
 import { broadcast } from '@main/lib/events'
 import type { DetectedLaunchEvent } from '@main/engines/blockchain/blockchain.connector'
+import { alphaScoreEngine } from '@main/engines/alpha-score/alpha-score.engine'
+import type { LaunchAssessment } from '@main/engines/alpha-score/alpha-score.engine'
 import { createLogger } from '@main/lib/logger'
 
 const log = createLogger('LaunchService')
@@ -18,7 +20,11 @@ function shortAddress(address: string): string {
  * Turns a raw {@link DetectedLaunchEvent} into a persisted, scored and
  * announced launch. This is the heart of the monitoring pipeline:
  *
- *   detect → de-duplicate → persist → bump developer stats → notify → broadcast
+ *   detect → de-duplicate → score from history → persist → notify → broadcast
+ *
+ * The score and verdict are computed by the deterministic creator-history
+ * model *before* the launch is inserted, so the launch never feeds its own
+ * score and the assessment is reproducible from stored data alone.
  *
  * De-duplication is keyed on `(tokenAddress, chain)` so re-observing the same
  * token (a very real possibility with polling) is a no-op.
@@ -26,6 +32,10 @@ function shortAddress(address: string): string {
 export class LaunchService {
   list(limit = 100): Launch[] {
     return launchRepository.findAllDetailed(limit)
+  }
+
+  get(id: number): Launch | null {
+    return launchRepository.findById(id)
   }
 
   /** Record a detected launch. Returns the persisted launch, or null if it was a duplicate. */
@@ -36,6 +46,13 @@ export class LaunchService {
       return null
     }
 
+    // Deterministic assessment from the creator's persisted history only.
+    const assessment = alphaScoreEngine.assessLaunch(
+      event.developerAddress,
+      event.chain,
+      Date.now()
+    )
+
     const launch = launchRepository.create({
       developerId: event.developerId,
       tokenAddress: event.tokenAddress,
@@ -45,10 +62,14 @@ export class LaunchService {
       creatorAddress: event.developerAddress,
       signature: event.signature ?? null,
       metadataUri: event.metadataUri ?? null,
+      bondingCurveAddress: event.bondingCurve ?? null,
       status: 'live',
       marketCapUsd: event.marketCapUsd,
       liquidityUsd: event.liquidityUsd,
-      alphaScore: event.alphaScore,
+      alphaScore: assessment.score,
+      scoreBreakdown: assessment.breakdown,
+      verdict: assessment.verdict,
+      verdictReasons: assessment.verdictReasons,
       launchedAt: event.timestamp
     })
 
@@ -63,7 +84,8 @@ export class LaunchService {
       metadata: {
         chain: event.chain,
         symbol: event.symbol,
-        alphaScore: event.alphaScore,
+        alphaScore: assessment.score,
+        verdict: assessment.verdict,
         mint: event.tokenAddress,
         creator: event.developerAddress,
         signature: event.signature ?? null
@@ -71,7 +93,7 @@ export class LaunchService {
       message: `Detected launch ${event.symbol} by ${event.developerName ?? shortAddress(event.developerAddress)}`
     })
 
-    const notification = this.notifyFor(event)
+    const notification = this.notifyFor(event, assessment)
 
     // Enrich with the developer name so live-pushed rows match list-query rows.
     const enriched: Launch = { ...launch, developerName: event.developerName }
@@ -81,19 +103,27 @@ export class LaunchService {
     if (notification) broadcast(IPC.events.notification, notification)
     broadcast(IPC.events.change)
 
-    log.info('Launch recorded', { id: launch.id, symbol: launch.symbol, alpha: launch.alphaScore })
+    log.info('Launch recorded', {
+      id: launch.id,
+      symbol: launch.symbol,
+      score: assessment.score,
+      verdict: assessment.verdict
+    })
     return enriched
   }
 
   /** Create an appropriately-severe notification for a newly detected launch. */
-  private notifyFor(event: DetectedLaunchEvent): AppNotification | null {
+  private notifyFor(
+    event: DetectedLaunchEvent,
+    assessment: LaunchAssessment
+  ): AppNotification | null {
     const { alphaScoreThreshold } = settingsService.getAll()
-    const highSignal = event.alphaScore >= alphaScoreThreshold
+    const highSignal = assessment.score >= alphaScoreThreshold || assessment.verdict === 'good'
 
     const payload: CreateNotificationInput = {
       level: highSignal ? 'critical' : 'info',
       title: highSignal ? `High-alpha launch: ${event.symbol}` : `New launch: ${event.symbol}`,
-      body: `${event.developerName ?? shortAddress(event.developerAddress)} launched ${event.name} (${event.symbol}) on ${event.chain} · alpha ${event.alphaScore}`,
+      body: `${event.developerName ?? shortAddress(event.developerAddress)} launched ${event.name} (${event.symbol}) on ${event.chain} · score ${assessment.score} · ${assessment.verdict.replace('_', ' ')}`,
       link: '/launches',
       developerId: event.developerId
     }

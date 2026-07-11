@@ -4,6 +4,7 @@ import { blockchainConnector } from './blockchain/blockchain.connector'
 import { alphaScoreEngine } from './alpha-score/alpha-score.engine'
 import { identityEngine } from './identity/identity.engine'
 import { analyticsEngine } from './analytics/analytics.engine'
+import { marketDataEngine } from './market/market-data.engine'
 import { createLogger } from '@main/lib/logger'
 
 const log = createLogger('EngineRegistry')
@@ -18,7 +19,7 @@ const log = createLogger('EngineRegistry')
  * double-starting. The Analytics engine runs independently.
  */
 class EngineRegistry {
-  private readonly engines: Engine[] = [monitoringEngine, analyticsEngine]
+  private readonly engines: Engine[] = [monitoringEngine, analyticsEngine, marketDataEngine]
 
   async startAll(): Promise<void> {
     log.info('Starting engines')
@@ -48,7 +49,8 @@ class EngineRegistry {
       blockchainConnector.status(),
       identityEngine.status(),
       alphaScoreEngine.status(),
-      analyticsEngine.status()
+      analyticsEngine.status(),
+      marketDataEngine.status()
     ]
   }
 }
@@ -61,3 +63,4 @@ export { blockchainConnector } from './blockchain/blockchain.connector'
 export { alphaScoreEngine } from './alpha-score/alpha-score.engine'
 export { identityEngine } from './identity/identity.engine'
 export { analyticsEngine } from './analytics/analytics.engine'
+export { marketDataEngine } from './market/market-data.engine'

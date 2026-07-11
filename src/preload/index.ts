@@ -37,7 +37,12 @@ const api: RendererApi = {
     remove: (id) => invoke(IPC.tags.remove, id)
   },
   launches: {
-    list: (limit) => invoke(IPC.launches.list, limit)
+    list: (limit) => invoke(IPC.launches.list, limit),
+    refreshMarket: (id) => invoke(IPC.launches.refreshMarket, id)
+  },
+  creators: {
+    stats: (address, chain) => invoke(IPC.creators.stats, address, chain),
+    launches: (address, chain, limit) => invoke(IPC.creators.launches, address, chain, limit)
   },
   notifications: {
     list: (query) => invoke(IPC.notifications.list, query),
@@ -58,10 +63,12 @@ const api: RendererApi = {
     list: (limit) => invoke(IPC.history.list, limit)
   },
   system: {
-    version: () => invoke(IPC.system.version)
+    version: () => invoke(IPC.system.version),
+    openExternal: (url) => invoke(IPC.system.openExternal, url)
   },
   events: {
     onLaunch: (callback) => subscribe(IPC.events.launch, callback),
+    onLaunchesUpdated: (callback) => subscribe(IPC.events.launchesUpdated, callback),
     onNotification: (callback) => subscribe(IPC.events.notification, callback),
     onChange: (callback) => subscribe(IPC.events.change, () => callback())
   }
