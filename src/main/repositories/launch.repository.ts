@@ -68,6 +68,8 @@ const DAY_MS = 24 * 60 * 60 * 1000
 /** Fields decoded from the on-chain bonding curve for a market refresh. */
 export interface MarketUpdate {
   marketCapSol: number | null
+  /** Curve market cap × cached live SOL/USD price; null when no quote exists. */
+  marketCapUsd: number | null
   solRaised: number | null
   curveProgress: number | null
   tokenSupply: number | null
@@ -252,6 +254,7 @@ export class LaunchRepository extends BaseRepository {
       .update(launches)
       .set({
         marketCapSol: update.marketCapSol,
+        marketCapUsd: update.marketCapUsd,
         solRaised: update.solRaised,
         curveProgress: update.curveProgress,
         tokenSupply: update.tokenSupply,

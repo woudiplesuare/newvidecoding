@@ -10,6 +10,7 @@ import {
   computeCurveMarket,
   decodeBondingCurveAccount
 } from '../blockchain/bondingcurve.decoder'
+import { solPriceService } from './sol-price.service'
 
 const log = createLogger('MarketDataEngine')
 
@@ -105,6 +106,11 @@ export class MarketDataEngine extends BaseEngine {
     const keys = withCurve.map((l) => new PublicKey(l.bondingCurveAddress as string))
     const accounts = await connection.getMultipleAccountsInfo(keys, 'confirmed')
 
+    // One cached live SOL/USD quote per batch. When no trustworthy quote is
+    // available the USD market cap is stored as null (field stays empty in the
+    // UI) — never computed from a stale or invented price.
+    const solUsd = await solPriceService.getPriceUsd()
+
     const updated: Launch[] = []
     for (let i = 0; i < withCurve.length; i++) {
       const account = accounts[i]
@@ -114,6 +120,8 @@ export class MarketDataEngine extends BaseEngine {
       const market = computeCurveMarket(state)
       const row = launchRepository.updateMarket(withCurve[i].id, {
         marketCapSol: market.marketCapSol,
+        marketCapUsd:
+          market.marketCapSol != null && solUsd != null ? market.marketCapSol * solUsd : null,
         solRaised: market.solRaised,
         curveProgress: market.curveProgress,
         tokenSupply: market.tokenSupply,
