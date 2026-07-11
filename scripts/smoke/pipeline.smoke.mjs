@@ -100,7 +100,7 @@ check('serial deployment degrades the score and flips the verdict', () => {
   assert.ok(results[11].verdictReasons.some((r) => r.toLowerCase().includes('farm')))
 })
 
-check('a graduated launch measurably improves the next score', () => {
+check('a graduated launch flips the creator into the migration model', () => {
   const wallet = 'CreatorBuilder1'
   const first = launchService.record(event(wallet))
   assert.equal(first.alphaScore, 50)
@@ -108,11 +108,14 @@ check('a graduated launch measurably improves the next score', () => {
   // The token completes its bonding curve (as the market engine would record).
   launchRepository.updateStatus(first.id, 'graduated')
 
+  // Next launch: migration rate 100% (1 of 1) → GOOD, scored by the formula.
   const next = launchService.record(event(wallet))
-  const graduationFactor = next.scoreBreakdown.find((f) => f.label.includes('graduated'))
-  assert.ok(graduationFactor, 'breakdown must itemise the prior graduation')
-  assert.equal(graduationFactor.points, 15)
-  assert.ok(next.alphaScore > 50 - 15, 'graduation must lift the score')
+  const migrationFactor = next.scoreBreakdown.find((f) => f.label.includes('Migration rate'))
+  assert.ok(migrationFactor, 'breakdown must itemise the migration rate')
+  assert.equal(migrationFactor.points, 50)
+  assert.equal(next.alphaScore, 100)
+  assert.equal(next.verdict, 'good')
+  assert.ok(next.verdictReasons.some((r) => r.includes('1 of 1 launches graduated')))
 })
 
 check('creator intelligence reflects exactly what was recorded', () => {

@@ -9,7 +9,8 @@ import {
   formatDateTime,
   formatDuration,
   formatPercent,
-  formatSol
+  formatSol,
+  formatUsd
 } from '@renderer/lib/format'
 import { useLaunchStore } from '@renderer/store/useLaunchStore'
 import { CopyButton } from './CopyButton'
@@ -158,14 +159,14 @@ export function LaunchDetail({ launch }: { launch: Launch }) {
             </button>
           </div>
           <div className="grid grid-cols-3 gap-x-6 gap-y-3 sm:grid-cols-4">
-            <MarketStat label="Market cap" value={formatSol(launch.marketCapSol)} />
+            <MarketStat label="Market cap" value={formatUsd(launch.marketCapUsd)} />
             <MarketStat label="SOL raised" value={formatSol(launch.solRaised)} />
             <MarketStat label="Curve progress" value={formatPercent(launch.curveProgress)} />
             <MarketStat label="Token supply" value={formatCompact(launch.tokenSupply)} />
           </div>
           <div className="mt-1 text-2xs text-content-muted">
             {launch.marketUpdatedAt != null
-              ? `Decoded from the bonding-curve account · updated ${formatDateTime(launch.marketUpdatedAt)}`
+              ? `Decoded from the bonding-curve account (USD via cached live SOL price) · updated ${formatDateTime(launch.marketUpdatedAt)}`
               : 'Not fetched yet — refresh to decode the bonding-curve account.'}
           </div>
         </div>
