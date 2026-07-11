@@ -1,4 +1,4 @@
-import type { AppNotification, CreateNotificationInput, Launch } from '@shared/types'
+import type { AppNotification, CreateNotificationInput, CreatorStats, Launch } from '@shared/types'
 import { IPC } from '@shared/types'
 import { developerRepository, launchRepository, historyRepository } from '@main/repositories'
 import { notificationService } from './notification.service'
@@ -71,10 +71,13 @@ export class LaunchService {
       message: `Detected launch ${event.symbol} by ${event.developerName ?? shortAddress(event.developerAddress)}`
     })
 
-    const notification = this.notifyFor(event)
+    // Observed history of the creator wallet, including the launch just recorded.
+    const creatorStats = launchRepository.creatorStats(event.developerAddress, event.chain)
+
+    const notification = this.notifyFor(event, creatorStats)
 
     // Enrich with the developer name so live-pushed rows match list-query rows.
-    const enriched: Launch = { ...launch, developerName: event.developerName }
+    const enriched: Launch = { ...launch, developerName: event.developerName, creatorStats }
 
     // Push to any open windows so the UI updates without polling.
     broadcast(IPC.events.launch, enriched)
@@ -85,15 +88,24 @@ export class LaunchService {
     return enriched
   }
 
-  /** Create an appropriately-severe notification for a newly detected launch. */
-  private notifyFor(event: DetectedLaunchEvent): AppNotification | null {
+  /**
+   * Create an appropriately-severe notification for a newly detected launch.
+   * Launches from serial deployers (token farms) are never escalated and carry
+   * the observed launch frequency so the alert explains itself.
+   */
+  private notifyFor(event: DetectedLaunchEvent, creatorStats: CreatorStats | null): AppNotification | null {
     const { alphaScoreThreshold } = settingsService.getAll()
-    const highSignal = event.alphaScore >= alphaScoreThreshold
+    const serial = creatorStats?.isSerial ?? false
+    const highSignal = event.alphaScore >= alphaScoreThreshold && !serial
+
+    const serialNote = serial
+      ? ` · serial deployer: ${creatorStats!.launchesLastHour} launches in the last hour, ${creatorStats!.launchesLast24h} in 24h`
+      : ''
 
     const payload: CreateNotificationInput = {
       level: highSignal ? 'critical' : 'info',
       title: highSignal ? `High-alpha launch: ${event.symbol}` : `New launch: ${event.symbol}`,
-      body: `${event.developerName ?? shortAddress(event.developerAddress)} launched ${event.name} (${event.symbol}) on ${event.chain} · alpha ${event.alphaScore}`,
+      body: `${event.developerName ?? shortAddress(event.developerAddress)} launched ${event.name} (${event.symbol}) on ${event.chain} · alpha ${event.alphaScore}${serialNote}`,
       link: '/launches',
       developerId: event.developerId
     }
