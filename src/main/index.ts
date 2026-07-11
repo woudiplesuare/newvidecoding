@@ -54,14 +54,19 @@ function createWindow(): void {
   }
 }
 
-/** One-time application bootstrap: database, migrations, seed, IPC, engines. */
+/** One-time application bootstrap: IPC, database, migrations, seed, engines. */
 async function bootstrap(): Promise<void> {
+  // Register IPC handlers first and unconditionally. Handlers resolve their
+  // database/service dependencies lazily (only when invoked), and the renderer
+  // window is created after bootstrap resolves, so there is no race. Doing this
+  // up-front guarantees the renderer never sees a "No handler registered" error
+  // even if a later bootstrap step (migrations, seed, …) throws.
+  registerIpcHandlers()
+
   initDatabase()
   runMigrations()
   settingsService.ensureDefaults()
   seedDatabaseIfEmpty()
-
-  registerIpcHandlers()
 
   historyRepository.append({
     action: 'system.startup',

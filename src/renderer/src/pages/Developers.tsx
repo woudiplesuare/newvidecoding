@@ -1,16 +1,30 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, RotateCcw, Search, Users } from 'lucide-react'
+import { Check, Plus, Radar, RotateCcw, Search, Users } from 'lucide-react'
 import {
   CHAINS,
   CHAIN_LABELS,
   DEVELOPER_TIERS,
   DEVELOPER_TIER_LABELS
 } from '@shared/constants'
-import type { Developer } from '@shared/types'
-import { Button, Card, Input, LoadingState, Select, TagChip } from '@renderer/components/ui'
+import type { CreatorSummary, Developer } from '@shared/types'
+import {
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  CopyButton,
+  EmptyState,
+  Input,
+  LoadingState,
+  Select,
+  TagChip
+} from '@renderer/components/ui'
 import { DeveloperTable } from '@renderer/components/developers/DeveloperTable'
 import { DeveloperFormModal } from '@renderer/components/developers/DeveloperFormModal'
 import { DeleteConfirmModal } from '@renderer/components/developers/DeleteConfirmModal'
+import { api } from '@renderer/lib/api'
+import { formatDateTime, shortenAddress, timeAgo } from '@renderer/lib/format'
+import { solscanAccountUrl } from '@renderer/lib/links'
 import { useDeveloperStore } from '@renderer/store/useDeveloperStore'
 
 export function DevelopersPage() {
@@ -152,6 +166,9 @@ export function DevelopersPage() {
         )}
       </Card>
 
+      {/* Real creator wallets discovered by the live Pump.fun feed */}
+      <DiscoveredCreators />
+
       <DeveloperFormModal open={formOpen} onClose={() => setFormOpen(false)} developer={editing} />
       <DeleteConfirmModal
         developer={deleting}
@@ -159,5 +176,119 @@ export function DevelopersPage() {
         onConfirm={deleteDeveloper}
       />
     </div>
+  )
+}
+
+/**
+ * Creator wallets aggregated from real detected launches. One click adds a
+ * creator to the tracked-developers watchlist with monitoring enabled.
+ */
+function DiscoveredCreators() {
+  const { addDeveloper, load } = useDeveloperStore()
+  const [creators, setCreators] = useState<CreatorSummary[]>([])
+  const [tracking, setTracking] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const loadCreators = async (): Promise<void> => {
+    try {
+      setCreators(await api.launches.creators(12))
+    } catch (err) {
+      setError((err as Error).message)
+    }
+  }
+
+  useEffect(() => {
+    loadCreators()
+    // Refresh whenever the monitoring pipeline records something new.
+    const unsubscribe = api.events.onChange(() => void loadCreators())
+    return unsubscribe
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const track = async (creator: CreatorSummary): Promise<void> => {
+    setTracking(creator.address)
+    setError(null)
+    try {
+      await addDeveloper({
+        name: `Creator ${shortenAddress(creator.address)}`,
+        primaryAddress: creator.address,
+        chain: creator.chain,
+        tier: 'watch',
+        monitoringEnabled: true
+      })
+      await Promise.all([loadCreators(), load()])
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setTracking(null)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader
+        title="Discovered creators"
+        subtitle="Real creator wallets from the live Pump.fun feed — most recently active first"
+        actions={<Radar size={16} className="text-brand" />}
+      />
+      <CardBody className="p-0">
+        {error && (
+          <div className="border-b border-negative/40 bg-negative/10 px-4 py-2 text-xs text-negative">
+            {error}
+          </div>
+        )}
+        {creators.length === 0 ? (
+          <EmptyState
+            title="No creators discovered yet"
+            description="Creator wallets appear here as soon as the live feed detects launches."
+          />
+        ) : (
+          <ul className="divide-y divide-terminal-border">
+            {creators.map((creator) => (
+              <li key={`${creator.chain}:${creator.address}`} className="flex items-center gap-3 px-4 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1">
+                    <a
+                      href={creator.chain === 'solana' ? solscanAccountUrl(creator.address) : undefined}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={creator.address}
+                      className="no-drag font-mono text-xs text-content-primary transition-colors hover:text-brand"
+                    >
+                      {shortenAddress(creator.address, 6, 6)}
+                    </a>
+                    <CopyButton value={creator.address} />
+                  </div>
+                  <p className="text-2xs text-content-muted">
+                    {creator.launchCount} launch{creator.launchCount === 1 ? '' : 'es'}
+                    {creator.lastSymbol && <> · latest {creator.lastSymbol}</>}
+                  </p>
+                </div>
+                <span
+                  className="font-mono text-2xs text-content-muted"
+                  title={formatDateTime(creator.lastSeenAt)}
+                >
+                  {timeAgo(creator.lastSeenAt)}
+                </span>
+                {creator.developerId != null ? (
+                  <span className="inline-flex items-center gap-1 text-2xs font-medium text-positive">
+                    <Check size={12} /> Tracked
+                  </span>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={tracking === creator.address}
+                    onClick={() => void track(creator)}
+                  >
+                    <Plus size={13} /> Track
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardBody>
+    </Card>
   )
 }

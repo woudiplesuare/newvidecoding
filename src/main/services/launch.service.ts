@@ -1,4 +1,4 @@
-import type { AppNotification, CreateNotificationInput, Launch } from '@shared/types'
+import type { AppNotification, CreateNotificationInput, CreatorSummary, Launch } from '@shared/types'
 import { IPC } from '@shared/types'
 import { developerRepository, launchRepository, historyRepository } from '@main/repositories'
 import { notificationService } from './notification.service'
@@ -26,6 +26,11 @@ function shortAddress(address: string): string {
 export class LaunchService {
   list(limit = 100): Launch[] {
     return launchRepository.findAllDetailed(limit)
+  }
+
+  /** Real creator wallets aggregated from every recorded launch. */
+  creators(limit = 50): CreatorSummary[] {
+    return launchRepository.creatorSummaries(limit)
   }
 
   /** Record a detected launch. Returns the persisted launch, or null if it was a duplicate. */
